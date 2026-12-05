@@ -3,21 +3,34 @@ import * as esbuild from 'esbuild';
 const watch = process.argv.includes('--watch');
 const test = process.argv.includes('--test');
 
-const common = { bundle: true, platform: 'node', format: 'cjs', target: 'node18', sourcemap: true, logLevel: 'info' };
+const node = { bundle: true, platform: 'node', format: 'cjs', target: 'node18', sourcemap: true, logLevel: 'info' };
+
+// واجهة المحرر المنسّق داخل الـ webview (متصفح، وحدات ES مع تقسيم للأجزاء التي تُحمَّل عند الحاجة)
+const webview = {
+  bundle: true,
+  platform: 'browser',
+  format: 'esm',
+  splitting: true,
+  target: 'es2022',
+  entryPoints: ['webview-src/editor.ts'],
+  outdir: 'dist/webview',
+  external: ['node:*'],
+  loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file' },
+  minify: !watch,
+  sourcemap: watch,
+  logLevel: 'info',
+};
 
 if (test) {
-  await esbuild.build({ ...common, entryPoints: ['test/render.test.ts'], outdir: 'dist-test' });
+  await esbuild.build({ ...node, entryPoints: ['test/render.test.ts'], outdir: 'dist-test' });
 } else {
-  const ctx = await esbuild.context({
-    ...common,
-    entryPoints: ['src/extension.ts'],
-    outfile: 'dist/extension.js',
-    external: ['vscode'],
-    minify: !watch,
-  });
-  if (watch) await ctx.watch();
+  const contexts = [
+    await esbuild.context({ ...node, entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', external: ['vscode'], minify: !watch }),
+    await esbuild.context(webview),
+  ];
+  if (watch) await Promise.all(contexts.map((c) => c.watch()));
   else {
-    await ctx.rebuild();
-    await ctx.dispose();
+    await Promise.all(contexts.map((c) => c.rebuild()));
+    await Promise.all(contexts.map((c) => c.dispose()));
   }
 }

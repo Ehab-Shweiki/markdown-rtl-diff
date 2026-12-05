@@ -10,3 +10,6 @@ docs/**
 .vscode/**
 images/icon.svg
 .vscode-test/**
+webview-src/**
+*.vsix
+*.zip

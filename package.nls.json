@@ -1,6 +1,6 @@
 {
-  "displayName": "Markdown Preview: RTL & Rendered Diff",
-  "description": "Markdown preview with automatic/manual right-to-left support and inline rendered diff of edited lines.",
+  "displayName": "Markdown Editor: RTL & Rendered Diff",
+  "description": "WYSIWYG Markdown editor (built on the same engine as VS Code's Markdown Editor) with automatic/manual right-to-left support and inline rendered diffs in one window, including Source Control and commit comparisons.",
   "cmd.openPreview": "Open Preview",
   "cmd.openPreviewToSide": "Open Preview to the Side",
   "cmd.setDirection": "Set Text Direction…",
@@ -24,5 +24,8 @@
   "cfg.lineHeight": "Line height of the preview.",
   "cfg.allowHtml": "Render raw HTML inside Markdown (scripts are always blocked).",
   "cfg.scrollSync": "Synchronize scrolling between the editor and the preview.",
-  "customEditor.displayName": "Markdown Preview (RTL & Diff)"
+  "customEditor.displayName": "Markdown Editor (RTL & Diff)",
+  "cmd.openEditor": "Open in Markdown Editor (RTL & Diff)",
+  "cmd.openChangesInline": "Open Changes Inline (Rendered)",
+  "cfg.diff.openDiffsInline": "Open diffs of Markdown files (Source Control, Timeline, Open Changes) in the rendered editor as one window with inline changes, instead of the side-by-side text diff."
 }

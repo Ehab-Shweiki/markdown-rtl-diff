@@ -9,9 +9,9 @@ import { createRenderer, RenderEnv } from './renderer';
 import { Direction, dominantDirection, Resolved, stripFrontMatter } from './rtl';
 import { Granularity, renderDiff, DiffStats } from './diff';
 import { BaselineKind, BaselineProvider } from './baseline';
+import { openMarkdownLink } from './links';
 
 export const VIEW_TYPE = 'markdownRtl.preview';
-export const EDITOR_VIEW_TYPE = 'markdownRtl.editor';
 const DIR_KEY = 'markdownRtl.dir:';
 
 function isMarkdown(doc: vscode.TextDocument | undefined): doc is vscode.TextDocument {
@@ -276,33 +276,7 @@ class MarkdownView implements vscode.Disposable {
   }
 
   private async openLink(href: string): Promise<void> {
-    if (!href || !this.resource) return;
-    if (/^(https?|mailto):/i.test(href)) {
-      await vscode.env.openExternal(vscode.Uri.parse(href));
-      return;
-    }
-    if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return; // مخططات أخرى لا تُفتح لأسباب أمنية
-    const [pathPart, fragment] = href.split('#');
-    let path = pathPart;
-    try {
-      path = decodeURIComponent(pathPart);
-    } catch {
-      /* تجاهل */
-    }
-    let target: vscode.Uri;
-    if (path.startsWith('/')) {
-      const folder = vscode.workspace.getWorkspaceFolder(this.resource);
-      target = folder ? vscode.Uri.joinPath(folder.uri, path) : this.resource.with({ path });
-    } else {
-      target = vscode.Uri.joinPath(this.resource, '..', path);
-    }
-    const lineMatch = /^L?(\d+)$/.exec(fragment ?? '');
-    const options: vscode.TextDocumentShowOptions = {};
-    if (lineMatch) {
-      const l = Math.max(0, Number(lineMatch[1]) - 1);
-      options.selection = new vscode.Range(l, 0, l, 0);
-    }
-    await vscode.commands.executeCommand('vscode.open', target, options);
+    if (this.resource) await openMarkdownLink(href, this.resource);
   }
 
   dispose(): void {
@@ -311,7 +285,7 @@ class MarkdownView implements vscode.Disposable {
   }
 }
 
-export class PreviewManager implements vscode.Disposable, vscode.CustomTextEditorProvider {
+export class PreviewManager implements vscode.Disposable {
   /** نافذة المعاينة الجانبية التي تتبع المحرر النشط (واحدة فقط). */
   private dynamic: MarkdownView | undefined;
   private readonly views = new Set<MarkdownView>();
@@ -454,13 +428,6 @@ export class PreviewManager implements vscode.Disposable, vscode.CustomTextEdito
     const uri = resource ?? vscode.window.activeTextEditor?.document.uri;
     this.dynamic?.panel.dispose();
     this.dynamic = this.addView(panel, uri, 'preview');
-  }
-
-  // ───────────── المحرر المخصص (قائمة Open With…) ─────────────
-
-  resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
-    this.addView(panel, document.uri, 'editor');
-    this.fireStateChange();
   }
 
   private addView(panel: vscode.WebviewPanel, uri: vscode.Uri | undefined, kind: ViewKind): MarkdownView {

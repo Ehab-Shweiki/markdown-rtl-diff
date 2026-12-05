@@ -27,5 +27,11 @@
   "Changes since the last commit": "التغييرات منذ آخر commit",
   "Saved file": "الملف المحفوظ",
   "Unsaved changes only": "التغييرات غير المحفوظة فقط",
-  "Compare against": "المقارنة مع"
+  "Compare against": "المقارنة مع",
+  "vs the compared version": "مقارنة بالنسخة المقارَن بها",
+  "Git is not available for this file": "Git غير متاح لهذا الملف",
+  "Show Source": "إظهار المصدر",
+  "Text diff": "مقارنة نصية",
+  "Open the side-by-side text diff": "فتح المقارنة النصية جنباً إلى جنب",
+  "Read-only": "للقراءة فقط"
 }

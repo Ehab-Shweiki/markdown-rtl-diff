@@ -1,6 +1,6 @@
 {
-  "displayName": "معاينة Markdown: دعم RTL وعرض الفروقات المنسّق",
-  "description": "معاينة Markdown تدعم الاتجاه من اليمين إلى اليسار تلقائياً ويدوياً، وتعرض الأسطر المعدّلة مضمّنة بصيغة منسّقة.",
+  "displayName": "محرر Markdown: دعم RTL والفروقات المنسّقة",
+  "description": "محرر Markdown منسّق (مبني على محرّك محرر Markdown في VS Code) يدعم الاتجاه من اليمين إلى اليسار تلقائياً ويدوياً، ويعرض الفروقات مضمّنةً في نافذة واحدة، بما فيها تغييرات Source Control والمقارنة مع commit سابق.",
   "cmd.openPreview": "فتح المعاينة",
   "cmd.openPreviewToSide": "فتح المعاينة بجانب المحرر",
   "cmd.setDirection": "تعيين اتجاه النص…",
@@ -24,5 +24,8 @@
   "cfg.lineHeight": "ارتفاع السطر في المعاينة.",
   "cfg.allowHtml": "عرض وسوم HTML داخل Markdown (السكربتات محظورة دائماً).",
   "cfg.scrollSync": "مزامنة التمرير بين المحرر والمعاينة.",
-  "customEditor.displayName": "معاينة Markdown (RTL والفروقات)"
+  "customEditor.displayName": "محرر Markdown (RTL والفروقات)",
+  "cmd.openEditor": "فتح في محرر Markdown (RTL والفروقات)",
+  "cmd.openChangesInline": "فتح التغييرات مضمّنة (منسّقة)",
+  "cfg.diff.openDiffsInline": "فتح مقارنات ملفات Markdown (من Source Control والخط الزمني و«Open Changes») في المحرر المنسّق في نافذة واحدة مع التغييرات مضمّنة، بدل المقارنة النصية جنباً إلى جنب."
 }

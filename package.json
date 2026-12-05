@@ -2,7 +2,7 @@
   "name": "markdown-rtl-diff",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "open-source",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -27,6 +27,8 @@
   ],
   "keywords": [
     "markdown",
+    "editor",
+    "wysiwyg",
     "preview",
     "rtl",
     "arabic",
@@ -38,7 +40,8 @@
   "activationEvents": [
     "onLanguage:markdown",
     "onWebviewPanel:markdownRtl.preview",
-    "onCustomEditor:markdownRtl.editor"
+    "onCustomEditor:markdownRtl.editor",
+    "onStartupFinished"
   ],
   "contributes": {
     "commands": [
@@ -53,6 +56,18 @@
         "title": "%cmd.openPreviewToSide%",
         "category": "Markdown RTL",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "markdownRtl.openChangesInline",
+        "title": "%cmd.openChangesInline%",
+        "category": "Markdown RTL",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "markdownRtl.openEditor",
+        "title": "%cmd.openEditor%",
+        "category": "Markdown RTL",
+        "icon": "$(edit)"
       },
       {
         "command": "markdownRtl.setDirection",
@@ -124,6 +139,11 @@
           "group": "navigation"
         },
         {
+          "command": "markdownRtl.openEditor",
+          "when": "editorLangId == markdown && !notebookEditorFocused",
+          "group": "navigation"
+        },
+        {
           "command": "markdownRtl.setDirection",
           "when": "(activeWebviewPanelId == 'markdownRtl.preview' || activeCustomEditorId == 'markdownRtl.editor')",
           "group": "navigation@1"
@@ -141,6 +161,11 @@
       ],
       "explorer/context": [
         {
+          "command": "markdownRtl.openEditor",
+          "when": "resourceLangId == markdown",
+          "group": "navigation"
+        },
+        {
           "command": "markdownRtl.openPreview",
           "when": "resourceLangId == markdown",
           "group": "navigation"
@@ -154,6 +179,28 @@
         {
           "command": "markdownRtl.openPreviewToSide",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "markdownRtl.openEditor",
+          "when": "editorLangId == markdown || activeCustomEditorId == 'markdownRtl.editor'"
+        },
+        {
+          "command": "markdownRtl.openChangesInline",
+          "when": "editorLangId == markdown || activeCustomEditorId == 'markdownRtl.editor'"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "markdownRtl.openChangesInline",
+          "when": "scmProvider == git && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|mdwn|mdtxt|mdtext)$/i",
+          "group": "navigation"
+        }
+      ],
+      "scm/resourceState/inline": [
+        {
+          "command": "markdownRtl.openChangesInline",
+          "when": "scmProvider == git && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|mdwn|mdtxt|mdtext)$/i",
+          "group": "inline"
         }
       ]
     },
@@ -226,6 +273,11 @@
           "default": "word",
           "description": "%cfg.diff.granularity%"
         },
+        "markdownRtl.diff.openDiffsInline": {
+          "type": "boolean",
+          "default": true,
+          "description": "%cfg.diff.openDiffsInline%"
+        },
         "markdownRtl.preview.fontFamily": {
           "type": "string",
           "default": "",
@@ -263,6 +315,7 @@
     "test:vscode": "npm run build && node test/integration/run.mjs"
   },
   "dependencies": {
+    "@vscode/markdown-editor": "0.0.2-193",
     "diff": "^8.0.2",
     "highlight.js": "^11.11.1",
     "markdown-it": "^14.1.0"

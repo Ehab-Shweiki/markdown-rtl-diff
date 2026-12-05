@@ -1,18 +1,25 @@
 import * as vscode from 'vscode';
-import { EDITOR_VIEW_TYPE, PreviewManager, VIEW_TYPE } from './preview';
+import { PreviewManager, VIEW_TYPE } from './preview';
 import { BaselineProvider, BaselineKind } from './baseline';
+import { EDITOR_VIEW_TYPE, MarkdownEditorProvider } from './editorProvider';
 import { Direction } from './rtl';
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext) {
   const baselines = new BaselineProvider();
   const previews = new PreviewManager(context, baselines);
-  context.subscriptions.push(baselines, previews);
+  const editors = new MarkdownEditorProvider(context, previews, baselines);
+  context.subscriptions.push(baselines, previews, editors);
 
-  /** المستند المستهدف: المحرر النشط إن كان Markdown، وإلا المستند المعروض في المعاينة. */
+  const isMarkdownEditor = (ed: vscode.TextEditor | undefined): ed is vscode.TextEditor =>
+    !!ed && ed.document.languageId === 'markdown';
+
+  /** المستند المستهدف: المحرر المنسّق النشط، ثم محرر النص النشط، ثم المستند المعروض في المعاينة. */
   const targetUri = (arg?: unknown): vscode.Uri | undefined => {
     if (arg instanceof vscode.Uri) return arg;
+    const session = editors.activeSession;
+    if (session) return session.uri;
     const ed = vscode.window.activeTextEditor;
-    if (!previews.isPreviewActive && ed && ed.document.languageId === 'markdown') return ed.document.uri;
+    if (!previews.isPreviewActive && isMarkdownEditor(ed)) return ed.document.uri;
     return previews.activeResource ?? ed?.document.uri;
   };
 
@@ -25,9 +32,9 @@ export function activate(context: vscode.ExtensionContext): void {
   status.command = 'markdownRtl.setDirection';
   context.subscriptions.push(status);
   const updateStatus = async () => {
+    const session = editors.activeSession;
+    const relevant = !!session || previews.isPreviewActive || isMarkdownEditor(vscode.window.activeTextEditor);
     const uri = targetUri();
-    const ed = vscode.window.activeTextEditor;
-    const relevant = previews.isPreviewActive || (ed && ed.document.languageId === 'markdown');
     if (!uri || !relevant) {
       status.hide();
       return;
@@ -36,7 +43,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const doc = await vscode.workspace.openTextDocument(uri);
       const st = previews.effectiveDirection(doc);
       const icon = st.direction === 'rtl' ? '$(arrow-left)' : st.direction === 'ltr' ? '$(arrow-right)' : '$(arrow-swap)';
-      status.text = `${icon} ${dirLabel(st.direction)}${previews.isDiffEnabled ? ' $(diff)' : ''}`;
+      const diffOn = session ? session.diffOn : previews.isDiffEnabled;
+      status.text = `${icon} ${dirLabel(st.direction)}${diffOn ? ' $(diff)' : ''}`;
       status.tooltip =
         vscode.l10n.t('Markdown preview direction: {0}', dirLabel(st.direction)) +
         (st.directionSource === 'frontmatter' ? ` (${vscode.l10n.t('set in file front matter')})` : '');
@@ -48,6 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.window.onDidChangeActiveTextEditor(updateStatus),
     previews.onDidChangeState(updateStatus),
+    editors.onDidChangeActive(updateStatus),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('markdownRtl') && updateStatus()),
   );
   updateStatus();
@@ -61,6 +70,16 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('markdownRtl.openPreviewToSide', (uri?: vscode.Uri) => {
       const u = targetUri(uri);
       if (u) previews.show(u, vscode.ViewColumn.Beside);
+    }),
+    vscode.commands.registerCommand('markdownRtl.openEditor', (uri?: vscode.Uri) => {
+      const u = targetUri(uri);
+      if (u) return editors.open(u, { column: vscode.window.tabGroups.activeTabGroup.viewColumn });
+    }),
+    // من قائمة Source Control: فتح تغييرات الملف في نافذة واحدة منسّقة مقارنةً بـ HEAD
+    vscode.commands.registerCommand('markdownRtl.openChangesInline', async (...args: unknown[]) => {
+      const states = args.flat().filter((a): a is { resourceUri: vscode.Uri } => !!a && (a as { resourceUri?: unknown }).resourceUri instanceof vscode.Uri);
+      const uris = states.length ? states.map((s) => s.resourceUri) : [targetUri()].filter((u): u is vscode.Uri => !!u);
+      for (const u of uris) await editors.open(u, { diff: {} });
     }),
     vscode.commands.registerCommand('markdownRtl.setDirection', async (uri?: vscode.Uri) => {
       const u = targetUri(uri);
@@ -86,10 +105,22 @@ export function activate(context: vscode.ExtensionContext): void {
       await previews.setManualDirection(u, next);
       vscode.window.setStatusBarMessage(vscode.l10n.t('Markdown preview direction: {0}', dirLabel(next)), 2000);
     }),
-    vscode.commands.registerCommand('markdownRtl.toggleDiff', () => {
-      previews.setDiffEnabled(!previews.isDiffEnabled);
-      const u = targetUri();
-      if (u && previews.isDiffEnabled && !previews.activeResource) previews.show(u, vscode.ViewColumn.Beside);
+    // التغييرات دائماً في نافذة واحدة: في المحرر المنسّق، أو في المعاينة إن كانت نشطة،
+    // ومن محرر النص يُعاد فتح الملف في المحرر المنسّق في العمود نفسه بوضع الفروقات
+    vscode.commands.registerCommand('markdownRtl.toggleDiff', async () => {
+      const session = editors.activeSession;
+      if (session) {
+        session.setDiff(!session.diffOn);
+        return;
+      }
+      if (previews.isPreviewActive) {
+        previews.setDiffEnabled(!previews.isDiffEnabled);
+        return;
+      }
+      const ed = vscode.window.activeTextEditor;
+      if (isMarkdownEditor(ed)) {
+        await editors.open(ed.document.uri, { column: ed.viewColumn, diff: {} });
+      }
     }),
     vscode.commands.registerCommand('markdownRtl.setDiffBaseline', async () => {
       type Item = vscode.QuickPickItem & { value: BaselineKind };
@@ -100,12 +131,19 @@ export function activate(context: vscode.ExtensionContext): void {
         ],
         { placeHolder: vscode.l10n.t('Compare against') },
       );
-      if (pick) previews.setBaseline(pick.value);
+      if (!pick) return;
+      const session = editors.activeSession;
+      if (session) session.setBaselineKind(pick.value);
+      else previews.setBaseline(pick.value);
     }),
-    vscode.commands.registerCommand('markdownRtl.showSource', () => previews.showSource()),
-    // يظهر في قائمة «Open With…» و«Reopen Editor With…» لملفات Markdown
-    vscode.window.registerCustomEditorProvider(EDITOR_VIEW_TYPE, previews, {
-      webviewOptions: { enableFindWidget: true },
+    vscode.commands.registerCommand('markdownRtl.showSource', async () => {
+      const session = editors.activeSession;
+      if (session) await session.showSource();
+      else await previews.showSource();
+    }),
+    // المحرر المنسّق: يظهر في «Open With…» و«Reopen Editor With…» لملفات Markdown
+    vscode.window.registerCustomEditorProvider(EDITOR_VIEW_TYPE, editors, {
+      webviewOptions: { enableFindWidget: true, retainContextWhenHidden: true },
       supportsMultipleEditorsPerDocument: true,
     }),
     vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {
@@ -114,6 +152,13 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     }),
   );
+
+  // واجهة صغيرة لاختبارات التكامل فقط
+  return {
+    _test: {
+      activeDiffOn: (): boolean | undefined => editors.activeSession?.diffOn,
+    },
+  };
 }
 
 export function deactivate(): void {
