@@ -79,7 +79,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "node esbuild.mjs --test && node --test dist-test/render.test.js",
-    "package": "npm run typecheck && npm run build && vsce package --no-dependencies"
+    "package": "npm run typecheck && npm run build && vsce package --no-dependencies --no-rewrite-relative-links --allow-missing-repository"
   },
   "dependencies": {
     "diff": "^8.0.2",
