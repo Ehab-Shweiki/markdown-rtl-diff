@@ -1,0 +1,136 @@
+/* أنماط المعاينة — تعتمد على متغيرات سمة VS Code لتتوافق مع السمات الفاتحة والداكنة */
+:root {
+  --diff-added-bg: var(--vscode-diffEditor-insertedTextBackground, rgba(155, 185, 85, 0.25));
+  --diff-removed-bg: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.2));
+  --diff-added-line: var(--vscode-editorGutter-addedBackground, #2ea043);
+  --diff-removed-line: var(--vscode-editorGutter-deletedBackground, #f85149);
+  --diff-modified-line: var(--vscode-editorGutter-modifiedBackground, #1b81a8);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+
+body { font-family: var(--vscode-markdown-font-family, var(--vscode-font-family), -apple-system, "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif); }
+
+/* ───── شريط الأدوات ───── */
+#toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 16px;
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+#toolbar:hover, #toolbar:focus-within { opacity: 1; }
+body:has(.diff-mode) #toolbar { opacity: 1; }
+#toolbar button, #toolbar select {
+  font: inherit;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+#toolbar select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border-color: var(--vscode-dropdown-border, transparent); }
+#toolbar button:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
+#toolbar button.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+#toolbar button:disabled { opacity: 0.6; cursor: default; }
+#toolbar button:focus-visible, #toolbar select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+.segmented { display: inline-flex; }
+.segmented button { border-radius: 0 !important; }
+.segmented button:first-child { border-start-start-radius: 3px !important; border-end-start-radius: 3px !important; }
+.segmented button:last-child { border-start-end-radius: 3px !important; border-end-end-radius: 3px !important; }
+.stat { padding: 1px 6px; border-radius: 3px; }
+.stat-added { background: var(--diff-added-bg); }
+.stat-removed { background: var(--diff-removed-bg); }
+.stat-modified { border: 1px solid var(--diff-modified-line); }
+
+/* ───── المحتوى ───── */
+.markdown-body {
+  padding: 8px 26px 40vh;
+  max-width: 980px;
+  margin: 0 auto;
+  word-wrap: break-word;
+}
+.markdown-body > :first-child { margin-top: 12px; }
+.markdown-body h1, .markdown-body h2 { padding-bottom: 0.3em; border-bottom: 1px solid var(--vscode-textSeparator-foreground, rgba(128,128,128,.35)); }
+.markdown-body h1 { font-size: 2em; }
+.markdown-body h2 { font-size: 1.5em; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6 { font-weight: 600; line-height: 1.25; margin: 24px 0 16px; }
+.markdown-body p, .markdown-body ul, .markdown-body ol, .markdown-body blockquote, .markdown-body table, .markdown-body pre { margin: 0 0 16px; }
+.markdown-body a { color: var(--vscode-textLink-foreground); text-decoration: none; }
+.markdown-body a:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
+.markdown-body img { max-width: 100%; }
+.markdown-body hr { border: 0; height: 1px; background: var(--vscode-textSeparator-foreground, rgba(128,128,128,.35)); margin: 24px 0; }
+
+/* القوائم والاقتباسات تستخدم خصائص منطقية فتنقلب تلقائياً مع RTL */
+.markdown-body ul, .markdown-body ol { padding-inline-start: 2em; }
+.markdown-body li + li { margin-top: 0.25em; }
+.markdown-body li.task-list-item { list-style: none; }
+.markdown-body .task-list-item-checkbox { margin-inline: -1.4em 0.4em; vertical-align: middle; }
+.markdown-body blockquote {
+  margin-inline: 0;
+  padding: 0 1em;
+  border-inline-start: 4px solid var(--vscode-textBlockQuote-border, rgba(128,128,128,.5));
+  background: var(--vscode-textBlockQuote-background, transparent);
+  color: var(--vscode-descriptionForeground, inherit);
+}
+.markdown-body table { border-collapse: collapse; display: block; overflow-x: auto; }
+.markdown-body th, .markdown-body td { border: 1px solid var(--vscode-editorGroup-border, rgba(128,128,128,.35)); padding: 6px 13px; text-align: start; }
+.markdown-body th { font-weight: 600; }
+
+/* الشيفرة تبقى دائماً من اليسار إلى اليمين */
+.markdown-body code, .markdown-body pre { font-family: var(--vscode-editor-font-family, monospace); font-size: 0.9em; }
+.markdown-body :not(pre) > code {
+  padding: 0.15em 0.35em;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background, rgba(128,128,128,.15));
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+.markdown-body pre {
+  direction: ltr;
+  text-align: left;
+  padding: 12px 16px;
+  overflow: auto;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background, rgba(128,128,128,.15));
+  line-height: 1.45;
+}
+
+/* ───── عرض الفروقات المنسّقة ───── */
+.diff-block {
+  position: relative;
+  padding-inline-start: 10px;
+  margin-inline-start: -14px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 2px;
+}
+.diff-block > :last-child, .diff-block > div > :last-child { margin-bottom: 8px; }
+.diff-block.diff-added, .diff-modified .diff-added { background: var(--diff-added-bg); }
+.diff-block.diff-added { border-inline-start-color: var(--diff-added-line); }
+.diff-block.diff-removed { border-inline-start-color: var(--diff-removed-line); background: var(--diff-removed-bg); }
+.diff-block.diff-removed, .diff-modified-split .diff-removed { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--diff-removed-line) 70%, transparent); opacity: 0.85; }
+.diff-modified-split .diff-removed { background: var(--diff-removed-bg); }
+.diff-modified-split > div { padding-top: 2px; }
+.diff-block.diff-modified { border-inline-start-color: var(--diff-modified-line); }
+ins.diff-ins { text-decoration: none; background: var(--diff-added-bg); border-radius: 2px; box-shadow: 0 1px 0 var(--diff-added-line); }
+del.diff-del { background: var(--diff-removed-bg); text-decoration: line-through; text-decoration-color: var(--diff-removed-line); border-radius: 2px; }
+pre ins.diff-ins, pre del.diff-del { display: inline; }
+.diff-block.flash { animation: flash 0.9s ease-out; }
+@keyframes flash { from { outline: 2px solid var(--vscode-focusBorder); } to { outline: 2px solid transparent; } }
+
+@media print { #toolbar { display: none; } }

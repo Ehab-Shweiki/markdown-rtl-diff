@@ -1,0 +1,11 @@
+/* تلوين الشيفرة مبني على ألوان سمة VS Code حيثما أمكن */
+.hljs-comment, .hljs-quote { color: var(--vscode-editorLineNumber-foreground, #6a737d); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-built_in { color: var(--vscode-symbolIcon-keywordForeground, #569cd6); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attribute, .hljs-meta .hljs-string { color: var(--vscode-debugTokenExpression-string, #ce9178); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--vscode-debugTokenExpression-number, #b5cea8); }
+.hljs-title, .hljs-section, .hljs-title.function_ { color: var(--vscode-symbolIcon-functionForeground, #dcdcaa); }
+.hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-params { color: var(--vscode-symbolIcon-variableForeground, #9cdcfe); }
+.hljs-deletion { color: var(--vscode-gitDecoration-deletedResourceForeground, #f85149); }
+.hljs-meta { color: var(--vscode-descriptionForeground, #808080); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: bold; }

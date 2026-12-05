@@ -1,0 +1,97 @@
+{
+  "name": "markdown-rtl-diff",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "open-source",
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Visualization"],
+  "keywords": ["markdown", "preview", "rtl", "arabic", "hebrew", "diff"],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "activationEvents": ["onLanguage:markdown", "onWebviewPanel:markdownRtl.preview"],
+  "contributes": {
+    "commands": [
+      { "command": "markdownRtl.openPreview", "title": "%cmd.openPreview%", "category": "Markdown RTL", "icon": "$(open-preview)" },
+      { "command": "markdownRtl.openPreviewToSide", "title": "%cmd.openPreviewToSide%", "category": "Markdown RTL", "icon": "$(open-preview)" },
+      { "command": "markdownRtl.setDirection", "title": "%cmd.setDirection%", "category": "Markdown RTL", "icon": "$(arrow-swap)" },
+      { "command": "markdownRtl.cycleDirection", "title": "%cmd.cycleDirection%", "category": "Markdown RTL" },
+      { "command": "markdownRtl.toggleDiff", "title": "%cmd.toggleDiff%", "category": "Markdown RTL", "icon": "$(diff)" },
+      { "command": "markdownRtl.setDiffBaseline", "title": "%cmd.setDiffBaseline%", "category": "Markdown RTL" },
+      { "command": "markdownRtl.showSource", "title": "%cmd.showSource%", "category": "Markdown RTL", "icon": "$(go-to-file)" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "markdownRtl.openPreviewToSide", "when": "editorLangId == markdown && !notebookEditorFocused", "group": "navigation" },
+        { "command": "markdownRtl.setDirection", "when": "activeWebviewPanelId == 'markdownRtl.preview'", "group": "navigation@1" },
+        { "command": "markdownRtl.toggleDiff", "when": "activeWebviewPanelId == 'markdownRtl.preview'", "group": "navigation@2" },
+        { "command": "markdownRtl.showSource", "when": "activeWebviewPanelId == 'markdownRtl.preview'", "group": "navigation@3" }
+      ],
+      "explorer/context": [
+        { "command": "markdownRtl.openPreview", "when": "resourceLangId == markdown", "group": "navigation" }
+      ],
+      "commandPalette": [
+        { "command": "markdownRtl.openPreview", "when": "editorLangId == markdown" },
+        { "command": "markdownRtl.openPreviewToSide", "when": "editorLangId == markdown" }
+      ]
+    },
+    "keybindings": [
+      { "command": "markdownRtl.openPreviewToSide", "key": "ctrl+k ctrl+r", "mac": "cmd+k cmd+r", "when": "editorLangId == markdown" },
+      { "command": "markdownRtl.cycleDirection", "key": "ctrl+alt+r", "mac": "cmd+alt+r", "when": "editorLangId == markdown || activeWebviewPanelId == 'markdownRtl.preview'" },
+      { "command": "markdownRtl.toggleDiff", "key": "ctrl+alt+d", "mac": "cmd+alt+d", "when": "editorLangId == markdown || activeWebviewPanelId == 'markdownRtl.preview'" }
+    ],
+    "configuration": {
+      "title": "Markdown RTL & Diff",
+      "properties": {
+        "markdownRtl.direction": {
+          "type": "string",
+          "enum": ["auto", "rtl", "ltr"],
+          "enumDescriptions": ["%cfg.direction.auto%", "%cfg.direction.rtl%", "%cfg.direction.ltr%"],
+          "default": "auto",
+          "description": "%cfg.direction%"
+        },
+        "markdownRtl.diff.enabled": { "type": "boolean", "default": false, "description": "%cfg.diff.enabled%" },
+        "markdownRtl.diff.baseline": {
+          "type": "string",
+          "enum": ["git", "saved"],
+          "enumDescriptions": ["%cfg.diff.baseline.git%", "%cfg.diff.baseline.saved%"],
+          "default": "git",
+          "description": "%cfg.diff.baseline%"
+        },
+        "markdownRtl.diff.granularity": {
+          "type": "string",
+          "enum": ["word", "block"],
+          "enumDescriptions": ["%cfg.diff.granularity.word%", "%cfg.diff.granularity.block%"],
+          "default": "word",
+          "description": "%cfg.diff.granularity%"
+        },
+        "markdownRtl.preview.fontFamily": { "type": "string", "default": "", "description": "%cfg.fontFamily%" },
+        "markdownRtl.preview.fontSize": { "type": "number", "default": 14, "description": "%cfg.fontSize%" },
+        "markdownRtl.preview.lineHeight": { "type": "number", "default": 1.6, "description": "%cfg.lineHeight%" },
+        "markdownRtl.preview.allowHtml": { "type": "boolean", "default": true, "description": "%cfg.allowHtml%" },
+        "markdownRtl.preview.scrollSync": { "type": "boolean", "default": true, "description": "%cfg.scrollSync%" }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node esbuild.mjs --test && node --test dist-test/render.test.js",
+    "package": "npm run typecheck && npm run build && vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "diff": "^8.0.2",
+    "highlight.js": "^11.11.1",
+    "markdown-it": "^14.1.0"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}
