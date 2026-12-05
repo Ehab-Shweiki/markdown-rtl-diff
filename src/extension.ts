@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { PreviewManager, VIEW_TYPE } from './preview';
+import { EDITOR_VIEW_TYPE, PreviewManager, VIEW_TYPE } from './preview';
 import { BaselineProvider, BaselineKind } from './baseline';
 import { Direction } from './rtl';
 
@@ -102,9 +102,11 @@ export function activate(context: vscode.ExtensionContext): void {
       );
       if (pick) previews.setBaseline(pick.value);
     }),
-    vscode.commands.registerCommand('markdownRtl.showSource', async () => {
-      const u = previews.activeResource;
-      if (u) await vscode.window.showTextDocument(u, { viewColumn: vscode.ViewColumn.One });
+    vscode.commands.registerCommand('markdownRtl.showSource', () => previews.showSource()),
+    // يظهر في قائمة «Open With…» و«Reopen Editor With…» لملفات Markdown
+    vscode.window.registerCustomEditorProvider(EDITOR_VIEW_TYPE, previews, {
+      webviewOptions: { enableFindWidget: true },
+      supportsMultipleEditorsPerDocument: true,
     }),
     vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {
       async deserializeWebviewPanel(panel: vscode.WebviewPanel, state: { resource?: string } | undefined) {

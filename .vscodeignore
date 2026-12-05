@@ -9,3 +9,4 @@ esbuild.mjs
 docs/**
 .vscode/**
 images/icon.svg
+.vscode-test/**

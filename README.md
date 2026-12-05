@@ -57,7 +57,10 @@ code --install-extension markdown-rtl-diff-0.1.0.vsix
 
 <div dir="rtl">
 
-ثم افتح أي ملف `.md` واضغط زر المعاينة في شريط العنوان أو <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>.
+## طرق الفتح
+- **معاينة جانبية:** افتح أي ملف `.md` واضغط زر المعاينة في شريط العنوان، أو <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>. تتبع المعاينة المحرر النشط وتزامن التمرير معه.
+- **من قائمة «فتح باستخدام»:** انقر بزر الفأرة الأيمن على ملف `.md` واختر **Open With…** (أو من لوحة الأوامر: **Reopen Editor With…**)، ثم اختر **Markdown Preview (RTL & Diff)**.
+- **جعلها الطريقة الافتراضية:** من القائمة نفسها اختر **Configure default editor for '*.md'…** ثم اختر الإضافة، فتُفتح ملفات Markdown بها مباشرة. زر **Show Source** في شريط العنوان يفتح النص للتحرير بجانبها.
 
 ## التطوير
 
@@ -69,6 +72,16 @@ npm run watch
 
 ```bash
 npm test
+```
+
+<div dir="rtl">
+
+اختبار التكامل داخل VS Code الحقيقي (يُنزّل VS Code تلقائياً؛ على Linux بلا واجهة استخدم `xvfb-run`):
+
+</div>
+
+```bash
+npm run test:vscode
 ```
 
 <div dir="rtl">
@@ -97,6 +110,16 @@ npm test
 | `markdownRtl.preview.lineHeight` | `1.6` | ارتفاع السطر |
 | `markdownRtl.preview.allowHtml` | `true` | عرض HTML الخام (السكربتات محظورة دائماً عبر CSP) |
 | `markdownRtl.preview.scrollSync` | `true` | مزامنة التمرير |
+
+## حل المشكلات
+
+**الخطأ `Could not register service worker: InvalidStateError`** عند فتح أي معاينة (حتى معاينة VS Code المدمجة): سببه ذاكرة مؤقتة تالفة في VS Code نفسه، لا هذه الإضافة. الحل:
+1. أغلق VS Code بالكامل (كل النوافذ).
+2. احذف مجلد `Service Worker` من مجلد بيانات VS Code:
+   - ويندوز: `%APPDATA%\Code\Service Worker`
+   - ماك: `~/Library/Application Support/Code/Service Worker`
+   - لينكس: `~/.config/Code/Service Worker`
+3. أعد تشغيل VS Code.
 
 ## ملاحظة حول محرر النص
 محرر النص في VS Code نفسه لا يدعم تخطيط RTL (هذا قيد في Monaco)، لذلك تعمل الإضافة على **المعاينة**. أما النص العربي داخل المحرر فيُعرض بخوارزمية Unicode Bidi كالمعتاد.

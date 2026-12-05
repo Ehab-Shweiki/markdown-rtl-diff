@@ -23,5 +23,6 @@
   "cfg.fontSize": "حجم خط المعاينة بالبكسل.",
   "cfg.lineHeight": "ارتفاع السطر في المعاينة.",
   "cfg.allowHtml": "عرض وسوم HTML داخل Markdown (السكربتات محظورة دائماً).",
-  "cfg.scrollSync": "مزامنة التمرير بين المحرر والمعاينة."
+  "cfg.scrollSync": "مزامنة التمرير بين المحرر والمعاينة.",
+  "customEditor.displayName": "معاينة Markdown (RTL والفروقات)"
 }

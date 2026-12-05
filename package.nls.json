@@ -23,5 +23,6 @@
   "cfg.fontSize": "Font size of the preview in pixels.",
   "cfg.lineHeight": "Line height of the preview.",
   "cfg.allowHtml": "Render raw HTML inside Markdown (scripts are always blocked).",
-  "cfg.scrollSync": "Synchronize scrolling between the editor and the preview."
+  "cfg.scrollSync": "Synchronize scrolling between the editor and the preview.",
+  "customEditor.displayName": "Markdown Preview (RTL & Diff)"
 }
