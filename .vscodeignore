@@ -8,3 +8,4 @@ esbuild.mjs
 .gitignore
 docs/**
 .vscode/**
+images/icon.svg

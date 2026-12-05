@@ -1,5 +1,7 @@
 <div dir="rtl">
 
+<img src="images/icon.png" width="96" alt="أيقونة الإضافة">
+
 # معاينة Markdown: دعم RTL وعرض الفروقات المنسّق
 
 إضافة مفتوحة المصدر (MIT) لـ VS Code تقدّم معاينة Markdown مبنية على المحرّك نفسه الذي تستخدمه معاينة VS Code المدمجة (**markdown-it**)، مع ميزتين غير موجودتين فيها:
