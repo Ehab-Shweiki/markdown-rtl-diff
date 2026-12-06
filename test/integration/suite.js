@@ -89,49 +89,161 @@ async function run() {
     await waitFor(() => repo.state.workingTreeChanges.some((c) => c.uri.fsPath === uri.fsPath), 10000, 'working tree change');
   });
 
-  await step('Source Control "Open Changes" → replaced by ONE WYSIWYG tab (no side-by-side diff)', async () => {
-    await closeAll();
-    await vscode.commands.executeCommand('git.openChange', uri);
-    await waitFor(() => isOurEditor(vscode.window.tabGroups.activeTabGroup.activeTab), 8000, 'our editor replacing the diff');
-    await sleep(800);
-    assert.ok(!allTabs().some(isTextDiff), 'a text diff tab is still open');
-    assert.equal(allTabs().length, 1, `expected one tab, got ${allTabs().map((t) => t.label).join(', ')}`);
-    assert.equal(vscode.window.tabGroups.all.length, 1);
-    await sleep(2000);
-    shot('03-scm-open-changes-inline');
+  const t = () => ext.exports._test;
+  const proposed = !!process.env.MDRTL_PROPOSED;
+  const activeTab = () => vscode.window.tabGroups.activeTabGroup.activeTab;
+  const diffSessions = () => t().sessions().filter((s) => s.role !== 'editor');
+  const describe = () => JSON.stringify({ tabs: allTabs().map((x) => [x.label, x.input && x.input.constructor.name]), sessions: t().sessions() });
+
+  await step(`one-window diff API detected = ${proposed}`, async () => {
+    assert.equal(t().inlineDiffSupported(), proposed);
   });
 
-  await step('compare with the previous commit (HEAD~1 ↔ HEAD) → one read-only WYSIWYG tab', async () => {
+  await step('Source Control "Open Changes" keeps VS Code\'s text diff (no hijack by default)', async () => {
+    await closeAll();
+    await vscode.commands.executeCommand('git.openChange', uri);
+    await waitFor(() => isTextDiff(activeTab()), 8000, 'text diff');
+    await sleep(1500);
+    assert.ok(isTextDiff(activeTab()), 'the text diff was replaced: ' + describe());
+    assert.ok(!allTabs().some(isOurEditor));
+    assert.equal(diffSessions().length, 0);
+  });
+
+  /** يتحقق من عرض المقارنة في هذا المحرر مع بقاء اسم التبويب. */
+  async function expectOurDiff(label, modifiedUri, shotName) {
+    await waitFor(() => (proposed ? diffSessions().length === 1 : diffSessions().length === 2), 10000, 'diff sessions');
+    await waitFor(() => diffSessions().every((s) => s.source), 6000, 'diff rendered');
+    await sleep(1500);
+    assert.equal(activeTab().label, label, 'tab name changed: ' + describe());
+    assert.equal(allTabs().length, 1, describe());
+    assert.equal(vscode.window.tabGroups.all.length, 1);
+    const ss = diffSessions();
+    if (proposed) {
+      assert.equal(ss[0].role, 'inlineDiff');
+      assert.equal(ss[0].uri, modifiedUri.toString());
+      assert.equal(ss[0].selection, 'ref');
+      assert.equal(ss[0].source, 'ref');
+      assert.ok(ss[0].diffOn);
+    } else {
+      const mod = ss.find((s) => s.role === 'diffModified');
+      const orig = ss.find((s) => s.role === 'diffOriginal');
+      assert.ok(mod && orig, 'sides not paired: ' + describe());
+      assert.equal(mod.uri, modifiedUri.toString());
+      assert.equal(mod.ref, orig.uri);
+      assert.equal(orig.ref, mod.uri);
+      assert.ok(mod.diffOn && orig.diffOn);
+    }
+    shot(shotName);
+  }
+
+  let scmLabel;
+  await step('"Reopen Editor With → Markdown Editor (RTL & Diff)" on that diff compares in place, keeping the tab name', async () => {
+    scmLabel = activeTab().label;
+    await vscode.commands.executeCommand('reopenActiveEditorWith', 'markdownRtl.editor');
+    await expectOurDiff(scmLabel, uri, proposed ? '03-scm-diff-one-window' : '03-scm-diff-side-by-side');
+  });
+
+  if (process.env.MDRTL_TYPE && proposed) {
+    await step('typing inside the one-window diff edits and saves the file (tab name kept)', async () => {
+      const before = doc.getText();
+      const win = xdo('search --onlyvisible --name "Visual Studio Code"').trim().split('\n')[0];
+      const geo = Object.fromEntries(xdo(`getwindowgeometry --shell ${win}`).trim().split('\n').map((l) => l.split('=')));
+      xdo(`mousemove ${Number(geo.X) + Math.round(Number(geo.WIDTH) * 0.6)} ${Number(geo.Y) + Number(process.env.MDRTL_H1_Y || 150)} click 1`);
+      await sleep(400);
+      xdo('key End');
+      xdo('type --delay 60 " QD"');
+      await waitFor(() => doc.getText().includes('# دليل الإضافة QD'), 5000, 'typed text in the document');
+      xdo('key ctrl+s');
+      await waitFor(() => !doc.isDirty, 5000, 'save');
+      assert.ok(fs.readFileSync(uri.fsPath, 'utf8').includes('# دليل الإضافة QD'), 'not saved to disk');
+      assert.equal(activeTab().label, scmLabel);
+      await sleep(1200);
+      shot('03b-typed-in-diff');
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), before);
+      await vscode.workspace.applyEdit(edit);
+      await doc.save();
+    });
+  }
+
+  await step('"Text diff" returns to VS Code\'s text diff with the same name', async () => {
+    await t().openTextDiff();
+    await waitFor(() => isTextDiff(activeTab()), 8000, 'text diff again');
+    await sleep(800);
+    assert.equal(activeTab().label, scmLabel);
+    assert.equal(allTabs().length, 1, describe());
+  });
+
+  await step('compare with the previous commit (HEAD~1 ↔ HEAD) in this editor; commits are listed', async () => {
     await closeAll();
     const left = gitApi.toGitUri(uri, 'HEAD~1');
     const right = gitApi.toGitUri(uri, 'HEAD');
-    await vscode.commands.executeCommand('vscode.diff', left, right, 'sample.md (HEAD~1 ↔ HEAD)');
-    await waitFor(() => isOurEditor(vscode.window.tabGroups.activeTabGroup.activeTab), 8000, 'our editor replacing the commit diff');
-    await sleep(800);
-    const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-    assert.equal(tab.input.uri.scheme, 'git');
-    assert.ok(!allTabs().some(isTextDiff), 'a text diff tab is still open');
-    assert.equal(allTabs().length, 1);
-    await sleep(2000);
-    shot('04-previous-commit-inline');
+    const label = 'sample.md (HEAD~1) ↔ sample.md (HEAD)';
+    // مثل «Reopen Editor With…»: الأمر الذي يستدعيه vscode.diff مع اختيار هذا المحرر
+    await vscode.commands.executeCommand('_workbench.diff', left, right, label, [-1, { override: 'markdownRtl.editor' }]);
+    await expectOurDiff(label, right, proposed ? '04-commit-diff-one-window' : '04-commit-diff-side-by-side');
+    const opts = await (async () => {
+      const s = diffSessions().find((x) => x.role !== 'diffOriginal');
+      assert.ok(s);
+      return t().baselineOptions();
+    })();
+    const commits = opts.filter((o) => o.value.startsWith('commit:'));
+    assert.equal(commits.length, 2, JSON.stringify(opts));
   });
 
-  await step('setting markdownRtl.diff.openDiffsInline=false keeps the normal text diff', async () => {
+  await step('setting markdownRtl.diff.openDiffsInline=true reopens text diffs here, keeping the name', async () => {
     await closeAll();
     const cfg = vscode.workspace.getConfiguration('markdownRtl');
-    await cfg.update('diff.openDiffsInline', false, vscode.ConfigurationTarget.Global);
+    await cfg.update('diff.openDiffsInline', true, vscode.ConfigurationTarget.Global);
     try {
       await vscode.commands.executeCommand('git.openChange', uri);
-      await sleep(2000);
-      assert.ok(allTabs().some(isTextDiff), 'text diff was replaced although the setting is off');
-      assert.ok(!allTabs().some(isOurEditor));
+      await expectOurDiff(scmLabel, uri, '05-auto-open-diffs');
+      assert.ok(!allTabs().some(isTextDiff), 'a text diff tab is still open');
     } finally {
       await cfg.update('diff.openDiffsInline', undefined, vscode.ConfigurationTarget.Global);
     }
-    // تفعيل تبويب المقارنة المتروك عمداً لا يستبدله لاحقاً
-    await vscode.commands.executeCommand('workbench.action.nextEditor');
-    await sleep(1000);
-    assert.ok(allTabs().some(isTextDiff), 'kept text diff was replaced later');
+  });
+
+  if (!proposed) {
+    await step('"Enable One-Window Diffs" adds the extension to argv.json (comments kept)', async () => {
+      const argv = path.join(require('os').homedir(), '.vscode', 'argv.json');
+      const backup = fs.existsSync(argv) ? fs.readFileSync(argv, 'utf8') : undefined;
+      try {
+        // لا ننتظر الأمر: ينتظر هو زر «Quit VS Code» في الإشعار
+        vscode.commands.executeCommand('markdownRtl.enableInlineDiffs');
+        await waitFor(() => fs.existsSync(argv) && fs.readFileSync(argv, 'utf8').includes('open-source.markdown-rtl-diff'), 10000, 'argv.json updated');
+        const text = fs.readFileSync(argv, 'utf8');
+        assert.match(text, /"enable-proposed-api":\s*\[\s*"open-source\.markdown-rtl-diff"\s*\]/);
+        if (backup) {
+          assert.ok(text.includes('// This configuration file allows'), 'comments were lost');
+          for (const k of ['enable-crash-reporter', 'crash-reporter-id']) if (backup.includes(`"${k}"`)) assert.ok(text.includes(`"${k}"`), `${k} lost`);
+        }
+        await sleep(800);
+        shot('05b-argv-enabled');
+      } finally {
+        // إعادة الملف كما كان (يُقرأ عند تشغيل VS Code، فلا يؤثر في هذه الجلسة)
+        if (backup !== undefined) fs.writeFileSync(argv, backup);
+        else if (fs.existsSync(argv)) fs.unlinkSync(argv);
+        await vscode.commands.executeCommand('notifications.clearAll');
+        await closeAll();
+      }
+    });
+  }
+
+  await step('editor: "vs Git HEAD" and older commits load from git', async () => {
+    await closeAll();
+    await vscode.commands.executeCommand('vscode.openWith', uri, 'markdownRtl.editor');
+    await waitFor(() => isOurEditor(activeTab()), 8000, 'our editor');
+    await waitFor(() => t().sessions().length === 1, 4000, 'session');
+    t().setBaseline('git');
+    await waitFor(() => t().sessions()[0].source === 'git', 6000, 'git baseline: ' + describe());
+    const opts = await t().baselineOptions();
+    const commits = opts.filter((o) => o.value.startsWith('commit:'));
+    assert.equal(commits.length, 2, JSON.stringify(opts));
+    t().setBaseline(commits[1].value); // الأقدم
+    await waitFor(() => t().sessions()[0].source === 'commit' && t().sessions()[0].selection === commits[1].value, 6000, 'commit baseline');
+    await sleep(2000);
+    shot('06-editor-vs-first-commit');
   });
 
   // ───── التحرير ─────
@@ -140,10 +252,10 @@ async function run() {
     await vscode.commands.executeCommand('vscode.openWith', uri, 'markdownRtl.editor');
     await waitFor(() => isOurEditor(vscode.window.tabGroups.activeTabGroup.activeTab), 8000, 'our editor');
     await sleep(2500);
-    shot('05-editor');
+    shot('07-editor');
     await vscode.commands.executeCommand('markdownRtl.cycleDirection'); // auto → rtl
     await sleep(1200);
-    shot('06-forced-rtl');
+    shot('08-forced-rtl');
     await vscode.commands.executeCommand('markdownRtl.cycleDirection'); // rtl → ltr
     await vscode.commands.executeCommand('markdownRtl.cycleDirection'); // ltr → auto
     await sleep(800);
@@ -171,7 +283,7 @@ async function run() {
       xdo('type --delay 60 " QA"');
       await waitFor(() => doc.getText().includes('# دليل الإضافة QA'), 5000, 'typed text in the document');
       assert.ok(doc.isDirty, 'document should be dirty');
-      shot('07-typed');
+      shot('09-typed');
     });
 
     await step('Ctrl+S right after typing saves the pending text (flush before save)', async () => {
@@ -186,7 +298,7 @@ async function run() {
       xdo('key ctrl+z');
       await waitFor(() => !doc.getText().includes('QAZ'), 5000, 'undo');
       await sleep(600);
-      shot('08-after-undo');
+      shot('10-after-undo');
     });
 
     await step('Ctrl+Alt+D pressed inside the editor toggles the inline changes', async () => {
@@ -195,7 +307,7 @@ async function run() {
       xdo('key ctrl+alt+d');
       await waitFor(() => t.activeDiffOn() === true, 4000, 'diff on');
       await sleep(2000);
-      shot('09-editor-diff');
+      shot('11-editor-diff');
       xdo('key ctrl+alt+d');
       await waitFor(() => t.activeDiffOn() === false, 4000, 'diff off');
     });
@@ -222,7 +334,7 @@ async function run() {
     await sleep(2500);
     const t = allTabs().find((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.includes('markdownRtl.preview'));
     assert.ok(t, 'preview tab not found');
-    shot('10-side-preview');
+    shot('12-side-preview');
   });
 }
 

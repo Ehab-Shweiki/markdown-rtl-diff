@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import { PreviewManager, VIEW_TYPE } from './preview';
 import { BaselineProvider, BaselineKind } from './baseline';
-import { EDITOR_VIEW_TYPE, MarkdownEditorProvider } from './editorProvider';
+import { BaselineSel, EDITOR_VIEW_TYPE, MarkdownEditorProvider } from './editorProvider';
+import { enableInlineDiffs } from './proposedApi';
 import { Direction } from './rtl';
 
 export function activate(context: vscode.ExtensionContext) {
@@ -75,11 +76,31 @@ export function activate(context: vscode.ExtensionContext) {
       const u = targetUri(uri);
       if (u) return editors.open(u, { column: vscode.window.tabGroups.activeTabGroup.viewColumn });
     }),
-    // من قائمة Source Control: فتح تغييرات الملف في نافذة واحدة منسّقة مقارنةً بـ HEAD
+    // من قائمة Source Control: تغييرات الملف في هذا المحرر — في نافذة مقارنة واحدة باسم Git المعتاد
+    // إن توفرت الواجهة المقترحة، وإلا في المحرر نفسه بوضع الفروقات مقارنةً بـ HEAD
     vscode.commands.registerCommand('markdownRtl.openChangesInline', async (...args: unknown[]) => {
-      const states = args.flat().filter((a): a is { resourceUri: vscode.Uri } => !!a && (a as { resourceUri?: unknown }).resourceUri instanceof vscode.Uri);
-      const uris = states.length ? states.map((s) => s.resourceUri) : [targetUri()].filter((u): u is vscode.Uri => !!u);
-      for (const u of uris) await editors.open(u, { diff: {} });
+      type State = { resourceUri: vscode.Uri; leftUri?: unknown; rightUri?: unknown; command?: vscode.Command };
+      const states = args.flat().filter((a): a is State => !!a && (a as State).resourceUri instanceof vscode.Uri);
+      if (!states.length) {
+        const u = targetUri();
+        if (u) await editors.open(u, { diff: true });
+        return;
+      }
+      for (const st of states) {
+        if (editors.inlineDiffSupported) {
+          // أمر Git الافتراضي للمورد يحمل الجهتين واسم التبويب كما يعرضه Git
+          const [l, r, title] = st.command?.command === 'vscode.diff' ? (st.command.arguments ?? []) : [];
+          const left = l instanceof vscode.Uri ? l : st.leftUri instanceof vscode.Uri ? st.leftUri : await baselines.gitUri(st.resourceUri, 'HEAD');
+          const right = r instanceof vscode.Uri ? r : st.rightUri instanceof vscode.Uri ? st.rightUri : st.resourceUri;
+          if (left) {
+            const name = right.path.split('/').pop() ?? '';
+            const label = typeof title === 'string' ? title : `${name} (${vscode.l10n.t('Working Tree')})`;
+            await editors.openDiff(left, right, label);
+            continue;
+          }
+        }
+        await editors.open(st.resourceUri, { diff: true });
+      }
     }),
     vscode.commands.registerCommand('markdownRtl.setDirection', async (uri?: vscode.Uri) => {
       const u = targetUri(uri);
@@ -119,10 +140,25 @@ export function activate(context: vscode.ExtensionContext) {
       }
       const ed = vscode.window.activeTextEditor;
       if (isMarkdownEditor(ed)) {
-        await editors.open(ed.document.uri, { column: ed.viewColumn, diff: {} });
+        await editors.open(ed.document.uri, { column: ed.viewColumn, diff: true });
       }
     }),
     vscode.commands.registerCommand('markdownRtl.setDiffBaseline', async () => {
+      const session = editors.activeSession;
+      if (session) {
+        // نفس خيارات قائمة المحرر: الجهة الأخرى للمقارنة وHEAD والملف المحفوظ وسجلّ commits الملف
+        type Item = vscode.QuickPickItem & { value?: BaselineSel };
+        const items: Item[] = [];
+        let group: string | undefined;
+        for (const o of await session.baselineOptions()) {
+          if (o.group && o.group !== group) items.push({ label: o.group, kind: vscode.QuickPickItemKind.Separator });
+          group = o.group;
+          items.push({ label: o.label, detail: o.title?.split('\n').slice(1).join(' · '), value: o.value as BaselineSel, picked: o.value === session.selection });
+        }
+        const pick = await vscode.window.showQuickPick(items, { placeHolder: vscode.l10n.t('Compare against'), matchOnDetail: true });
+        if (pick?.value) session.setBaseline(pick.value);
+        return;
+      }
       type Item = vscode.QuickPickItem & { value: BaselineKind };
       const pick = await vscode.window.showQuickPick<Item>(
         [
@@ -131,11 +167,9 @@ export function activate(context: vscode.ExtensionContext) {
         ],
         { placeHolder: vscode.l10n.t('Compare against') },
       );
-      if (!pick) return;
-      const session = editors.activeSession;
-      if (session) session.setBaselineKind(pick.value);
-      else previews.setBaseline(pick.value);
+      if (pick) previews.setBaseline(pick.value);
     }),
+    vscode.commands.registerCommand('markdownRtl.enableInlineDiffs', () => enableInlineDiffs(context, editors.inlineDiffSupported)),
     vscode.commands.registerCommand('markdownRtl.showSource', async () => {
       const session = editors.activeSession;
       if (session) await session.showSource();
@@ -157,6 +191,21 @@ export function activate(context: vscode.ExtensionContext) {
   return {
     _test: {
       activeDiffOn: (): boolean | undefined => editors.activeSession?.diffOn,
+      inlineDiffSupported: (): boolean => editors.inlineDiffSupported,
+      sessions: () =>
+        editors.allSessions.map((s) => ({
+          uri: s.uri.toString(),
+          role: s.role,
+          diffOn: s.diffOn,
+          selection: s.selection,
+          ref: s.refDocument?.uri.toString(),
+          title: s.panel.title,
+          active: s.panel.active,
+          source: s.lastDiffSource,
+        })),
+      openTextDiff: () => editors.allSessions.find((s) => s.panel.active || s.role !== 'editor')?.openTextDiff(),
+      setBaseline: (sel: BaselineSel) => editors.activeSession?.setBaseline(sel),
+      baselineOptions: async () => (await editors.activeSession?.baselineOptions()) ?? [],
     },
   };
 }

@@ -5,7 +5,7 @@
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import hljs from 'highlight.js/lib/common';
-import { Direction, firstStrongDirection, Resolved } from './rtl';
+import { Direction, majorityDirection, Resolved } from './rtl';
 
 export interface RenderEnv {
   /** إزاحة أرقام الأسطر عند عرض كتلة منفردة من المستند. */
@@ -48,25 +48,28 @@ function inlineText(tok: Token): string {
   return out;
 }
 
-/** يحدد اتجاه كتلة بالبحث عن أول حرف قوي داخل محتواها حتى توكن الإغلاق المقابل. */
+/**
+ * يحدد اتجاه كتلة بأغلبية الكلمات في محتواها حتى توكن الإغلاق المقابل.
+ * الشيفرة لا تُحتسب، ولا تُحتسب القوائم المتداخلة داخل عنصر قائمة (لها اتجاهها الخاص).
+ */
 function blockDirection(tokens: Token[], openIdx: number): Resolved | undefined {
   const open = tokens[openIdx];
+  const isItem = open.type === 'list_item_open';
   let depth = 0;
+  let nestedLists = 0;
+  let text = '';
   for (let i = openIdx; i < tokens.length; i++) {
     const t = tokens[i];
-    if (t.type === 'inline') {
-      const d = firstStrongDirection(inlineText(t));
-      if (d) return d;
-    } else if (t.type === 'fence' || t.type === 'code_block') {
-      continue; // الشيفرة لا تحدد اتجاه الكتلة الحاوية
-    }
+    if (isItem && i > openIdx && (t.type === 'bullet_list_open' || t.type === 'ordered_list_open')) nestedLists++;
+    if (isItem && (t.type === 'bullet_list_close' || t.type === 'ordered_list_close')) nestedLists--;
+    if (t.type === 'inline' && nestedLists === 0) text += ' ' + inlineText(t);
     if (t.tag === open.tag && t.nesting === 1) depth++;
     if (t.tag === open.tag && t.nesting === -1) {
       depth--;
       if (depth === 0) break;
     }
   }
-  return undefined;
+  return majorityDirection(text);
 }
 
 function escapeHtml(s: string): string {

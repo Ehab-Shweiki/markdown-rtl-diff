@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRenderer } from '../src/renderer';
 import { renderDiff, mergeWithMarkers, markersToHtml, splitBlocks } from '../src/diff';
-import { firstStrongDirection, dominantDirection, stripFrontMatter } from '../src/rtl';
+import { firstStrongDirection, dominantDirection, majorityDirection, stripFrontMatter, stripNonProse } from '../src/rtl';
 
 const md = () => createRenderer({ allowHtml: true });
 
@@ -12,6 +12,23 @@ test('first strong direction', () => {
   assert.equal(firstStrongDirection('שלום'), 'rtl');
   assert.equal(firstStrongDirection('123 !!'), undefined);
   assert.equal(dominantDirection('مرحبا بالعالم hi'), 'rtl');
+});
+
+test('direction by majority of words', () => {
+  // يبدأ بكلمة إنجليزية لكن أغلب الكلمات عربية
+  assert.equal(majorityDirection('Cargo.toml بيان مساحة العمل وحقول الحزمة'), 'rtl');
+  assert.equal(majorityDirection('Run the build command قبل'), 'ltr');
+  assert.equal(majorityDirection('أول second'), 'rtl'); // التعادل يُحسم بأول حرف قوي
+  assert.equal(majorityDirection('123 !!'), undefined);
+  // الشيفرة والروابط لا تُحتسب
+  assert.equal(stripNonProse('نص `serde_json thiserror anyhow` و [رابط](https://a.b/c d)').includes('serde'), false);
+  assert.equal(dominantDirection('# دليل\n\n```rust\nfn main() { let x = vec![1, 2, 3]; println!("{x:?}"); }\n```\n\nفقرة عربية قصيرة.\n'), 'rtl');
+});
+
+test('heading starting with an English word is rtl when mostly Arabic', () => {
+  const html = md().render('## Cargo.toml إعداد الحزمة والمشروع\n\n| العنصر | الغرض |\n|---|---|\n| Cargo.toml | بيان مساحة العمل |\n', { direction: 'auto' });
+  assert.match(html, /<h2[^>]*dir="rtl"/);
+  assert.match(html, /<table[^>]*dir="rtl"/);
 });
 
 test('front matter dir and line preservation', () => {

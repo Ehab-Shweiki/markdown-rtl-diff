@@ -19,15 +19,38 @@ export function firstStrongDirection(text: string): Resolved | undefined {
   return undefined;
 }
 
-/** الاتجاه الغالب على المستند كله بحسب عدد الحروف. */
-export function dominantDirection(text: string): Resolved {
+/**
+ * اتجاه النص بحسب أغلبية الكلمات: تُعدّ الكلمات التي فيها حروف عربية/عبرية مقابل الكلمات اللاتينية وغيرها.
+ * عند التعادل يُحسم بأول حرف قوي. يعيد undefined إن لم يكن في النص حروف.
+ */
+export function majorityDirection(text: string): Resolved | undefined {
   let rtl = 0;
   let ltr = 0;
-  for (const ch of text) {
-    if (RTL_CHAR.test(ch)) rtl++;
-    else if (STRONG_CHAR.test(ch)) ltr++;
+  for (const word of text.split(/\s+/)) {
+    if (!word) continue;
+    if (RTL_CHAR.test(word)) rtl++;
+    else if (STRONG_CHAR.test(word)) ltr++;
   }
-  return rtl > ltr ? 'rtl' : 'ltr';
+  if (rtl > ltr) return 'rtl';
+  if (ltr > rtl) return 'ltr';
+  return firstStrongDirection(text);
+}
+
+/** يحذف من نص Markdown ما لا يدل على لغة الكتابة: كتل الشيفرة والشيفرة المضمّنة والروابط والوسوم والمعادلات. */
+export function stripNonProse(markdown: string): string {
+  return markdown
+    .replace(/^(\s*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/`+[^`\n]*`+/g, ' ')
+    .replace(/\]\([^)\s]*(?:\s+"[^"]*")?\)/g, ']')
+    .replace(/<[^>\n]+>/g, ' ')
+    .replace(/\bhttps?:\/\/\S+/g, ' ')
+    .replace(/\$[^$\n]+\$/g, ' ');
+}
+
+/** الاتجاه الغالب على المستند كله بحسب أغلبية الكلمات (بلا الشيفرة والروابط). */
+export function dominantDirection(text: string): Resolved {
+  return majorityDirection(stripNonProse(text)) ?? 'ltr';
 }
 
 export interface FrontMatter {

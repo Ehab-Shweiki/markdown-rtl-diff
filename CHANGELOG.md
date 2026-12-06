@@ -1,5 +1,38 @@
 # سجل التغييرات / Changelog
 
+## 0.3.0
+
+- **عارض مقارنة لا يستولي على المقارنات:** لم تعد الإضافة تستبدل نوافذ المقارنة النصية بملف منسّق باسم الملف. تختار المحرر لأي مقارنة من **Reopen Editor With…** فيبقى **اسم التبويب كما هو**، ويمكن اختيار أي عارض آخر.
+  - **في نافذة واحدة** عبر واجهة VS Code المقترحة `customEditorDiffs`. يفعّلها الأمر الجديد **Enable One-Window Diffs**، الذي يضيف الإضافة إلى `enable-proposed-api` في `argv.json` ويحافظ على تعليقاته، ثم يلزم إعادة تشغيل VS Code.
+  - **بدون التفعيل** يُربط الجانبان اللذان يُنشئهما VS Code: الأيمن يعرض التغييرات مضمّنة، والأيسر (**Original**) يُبرز ما حُذف. كان الجانبان قبل ذلك بلا مقارنة.
+  - زر **⇆ Text diff** يعيد المقارنة نفسها إلى المحرر النصي باسمها نفسه.
+  - `markdownRtl.diff.openDiffsInline` أصبح معطّلاً افتراضياً. عند تفعيله تُعاد فتح المقارنات النصية في هذا المحرر مع الإبقاء على اسم التبويب.
+- **إصلاح المقارنة مع Git HEAD:**
+  - تعمل لملفات المستودعات التي لم تفتحها إضافة Git، عبر الأمر `git` مباشرة؛
+  - تعمل لنسخ الملف من commits (`git:`)؛
+  - تظهر علامة ⚠ عند عدم توفّر git.
+- **قائمة commits الملف** (السابقة واللاحقة، مع تتبّع إعادة التسمية) في قائمة «المقارنة مع» وفي أمر **Compare Changes Against…**، مع تعليم النسخة الحالية والجهة الأخرى.
+- **الاتجاه التلقائي بأغلبية الكلمات** في كل فقرة وعنوان وعنصر قائمة وخلية، بدلاً من أول حرف. العناوين العربية التي تبدأ بكلمة إنجليزية تبقى من اليمين، ولا تُحتسب الشيفرة والروابط والمعادلات.
+- **الجداول:** في الوضع التلقائي ووضع RTL تُحاذى الخلايا وفق اتجاه الجدول، في المحرر والمعاينة. في الخلية المعدّلة تظهر الكلمات المحذوفة وحدها مشطوبة.
+- **شريط الأدوات ثابت** أعلى المحرر أثناء التمرير، فيبقى زرّا ↑ ↓ في المتناول.
+- **الإعدادات القديمة تعمل في المحرر:**
+  - `markdownRtl.preview.fontFamily` و`fontSize` و`lineHeight`؛
+  - `markdownRtl.diff.granularity` (القيمة `block` تعرض أشرطة الهامش فقط).
+
+---
+
+- **A diff viewer that doesn't hijack diffs:** Markdown text diffs are no longer replaced by a file tab. Pick **Markdown Editor (RTL & Diff)** for any diff via **Reopen Editor With…** and the tab keeps its name; other viewers stay available.
+  - One window via VS Code's proposed `customEditorDiffs` API, enabled by the new **Enable One-Window Diffs** command (adds the extension to `enable-proposed-api` in `argv.json`, keeping comments; restart required).
+  - Without it, the two side-by-side panes VS Code creates are paired: the right side shows inline changes and the left (**Original**) highlights removals. They used to show no comparison.
+  - **⇆ Text diff** reopens the same diff in the text diff editor with the same name.
+  - `markdownRtl.diff.openDiffsInline` now defaults to off; when on, it reopens text diffs in this viewer keeping the tab name.
+- **Fixed "vs Git HEAD":** it works for repositories the Git extension hasn't opened (falls back to the `git` CLI) and for `git:` versions of a file, and shows ⚠ when git is unavailable.
+- **The file's commit history** (older and newer, rename-aware) in the "Compare against" list and the **Compare Changes Against…** command, with the current version and the other side marked.
+- **Auto direction by majority of words** per paragraph, heading, list item and cell (code, links and math ignored), so Arabic headings starting with an English word stay RTL.
+- **Tables:** cells follow the table's direction in auto/RTL modes (editor and preview), and modified cells show only the deleted words struck through.
+- **Sticky toolbar** so ↑/↓ stay reachable while scrolling.
+- **Existing settings now apply to the editor:** font family, size, line height, and `diff.granularity` (`block` shows gutter bars only).
+
 ## 0.2.0
 
 - **محرر Markdown منسّق قابل للتحرير (WYSIWYG)** مبني على `@vscode/markdown-editor`، محرّك محرر Markdown المدمج في VS Code، بدلاً من العرض للقراءة فقط. يظهر باسم **Markdown Editor (RTL & Diff)** في «Open With…».

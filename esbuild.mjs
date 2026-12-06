@@ -3,7 +3,8 @@ import * as esbuild from 'esbuild';
 const watch = process.argv.includes('--watch');
 const test = process.argv.includes('--test');
 
-const node = { bundle: true, platform: 'node', format: 'cjs', target: 'node18', sourcemap: true, logLevel: 'info' };
+// mainFields: نسخ ESM من الحزم أولاً (نسخة UMD من jsonc-parser تستخدم require ديناميكياً لا يُجمَّع)
+const node = { bundle: true, platform: 'node', format: 'cjs', target: 'node18', sourcemap: true, logLevel: 'info', mainFields: ['module', 'main'] };
 
 // واجهة المحرر المنسّق داخل الـ webview (متصفح، وحدات ES مع تقسيم للأجزاء التي تُحمَّل عند الحاجة)
 const webview = {

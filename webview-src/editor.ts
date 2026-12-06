@@ -15,6 +15,7 @@ import {
   StringValue,
 } from '@vscode/markdown-editor';
 import { autorun } from '@vscode/observables';
+import { majorityDirection, stripNonProse } from '../src/rtl';
 import 'katex/dist/katex.min.css';
 import '@vscode/markdown-editor/editor.css';
 import '@vscode/markdown-editor/themes/vscode-default.css';
@@ -35,9 +36,16 @@ interface ViewState {
   dominant: Resolved;
   directionSource: 'frontmatter' | 'manual' | 'setting';
   diff: { baseline: string; source: string } | null;
-  baselineKind: 'git' | 'saved' | 'ref';
+  /** الأساس المختار: ref | git | saved | commit:<hash> */
+  baseline: string;
+  baselineOptions: { value: string; label: string; title?: string; group?: string }[];
+  /** تنبيه (مثل عدم توفّر git لهذا الملف). */
+  notice?: string;
+  /** جانب في مقارنة جنباً إلى جنب. */
+  side?: 'original' | 'modified';
   readonly: boolean;
   textDiffAvailable: boolean;
+  appearance?: { fontFamily: string; fontSize: number; lineHeight: number; granularity: 'word' | 'block' };
 }
 
 interface InitMessage extends ViewState {
@@ -51,14 +59,32 @@ const post = (m: unknown) => vscode.postMessage(m);
 
 // ───────────── اكتشاف الاتجاه ─────────────
 
-const RTL_CHAR = /[֐-ࣿיִ-﷿ﹰ-﻿]|\uD802[\uDC00-\uDFFF]|\uD803[\uDC00-\uDE7F]|\uD83A[\uDC00-\uDFFF]|\uD83B[\uDC00-\uDEFF]/;
-const LETTER = /\p{L}/u;
-export function firstStrong(text: string): Resolved | undefined {
-  for (const ch of text) {
-    if (RTL_CHAR.test(ch)) return 'rtl';
-    if (LETTER.test(ch)) return 'ltr';
+/** عناصر لا يدل نصها على لغة الكتابة: الشيفرة والمعادلات وعلامات Markdown (ومنها عناوين الروابط). */
+const NON_PROSE = 'code, pre, kbd, samp, .katex, .md-inline-math, .md-math-block, .md-marker, .md-glue, .md-code-block-container, .md-diff-decoration';
+
+/** نص الكتلة «الخاص» بها لتحديد اتجاهها: بلا الشيفرة والعلامات، وبلا القوائم المتداخلة داخل عنصر قائمة. */
+function blockText(el: Element): string {
+  let out = '';
+  const isItem = el.matches('li');
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const parent = n.parentElement;
+    if (!parent) continue;
+    const skip = parent.closest(NON_PROSE);
+    if (skip && skip !== el && el.contains(skip)) {
+      out += ' ';
+      continue;
+    }
+    if (isItem) {
+      const nested = parent.closest('ul, ol');
+      if (nested && el.contains(nested)) {
+        out += ' ';
+        continue;
+      }
+    }
+    out += n.textContent ?? '';
   }
-  return undefined;
+  return out;
 }
 
 /** بادئة صياغة السطر (عنوان، قائمة، اقتباس، مربع مهمة) التي لا يُبدأ منها النص الفعلي. */
@@ -152,7 +178,7 @@ function applyDirection(): void {
   root.querySelectorAll<HTMLElement>('.md-block, li, th, td').forEach((el) => {
     if (el.matches('.md-code-block, .md-code-block-container, pre, .md-math-block')) setDir(el, 'ltr');
     else if (manual) setDir(el, null);
-    else setDir(el, firstStrong(el.textContent ?? '') ?? null);
+    else setDir(el, majorityDirection(blockText(el)) ?? null);
   });
   if (decorateTableDiffs(root)) changed = true;
   // تغيّر الاتجاه يحرّك الكلمات دون أن يتغيّر حجم المحتوى، فنعيد رسم إبراز الفروقات
@@ -208,9 +234,45 @@ function markNestedChanges(root: HTMLElement): void {
   });
 }
 
+/** نص خلية بلا علامات Markdown (| والمسافات الملحقة بها). */
+function cellText(cell: Element): string {
+  const clone = cell.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('.md-glue, .md-marker').forEach((g) => g.remove());
+  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** الكلمات المحذوفة من القيمة القديمة للخلية (مقارنة كلمات بأطول تتابع مشترك)، مجمّعة بـ «…». */
+export function deletedWords(oldText: string, newText: string): string {
+  const a = oldText.split(' ').filter(Boolean);
+  const b = newText.split(' ').filter(Boolean);
+  if (!a.length) return '';
+  if (a.length * b.length > 250_000) return oldText; // خلية ضخمة: القيمة القديمة كاملة
+  const lcs: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const runs: string[][] = [];
+  let run: string[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length) {
+    if (j < b.length && a[i] === b[j]) {
+      if (run.length) runs.push(run), (run = []);
+      i++, j++;
+    } else if (j < b.length && lcs[i][j + 1] >= lcs[i + 1][j]) {
+      j++;
+    } else {
+      run.push(a[i++]);
+    }
+  }
+  if (run.length) runs.push(run);
+  return runs.map((r) => r.join(' ')).join(' … ');
+}
+
 /**
  * في الجداول تضع المكتبة الخلية القديمة كخلية إضافية قبل الخلية المعدّلة فتنكسر أعمدة الصف.
- * نخفي تلك الخلية ونعرض قيمتها القديمة مشطوبة داخل الخلية الجديدة نفسها.
+ * نخفي تلك الخلية ونعرض الكلمات المحذوفة منها فقط، مشطوبة داخل الخلية الجديدة نفسها
+ * (الكلمات المضافة يبرزها الإبراز الأخضر المعتاد).
  */
 function decorateTableDiffs(root: HTMLElement): boolean {
   let changed = false;
@@ -219,12 +281,10 @@ function decorateTableDiffs(root: HTMLElement): boolean {
     const cell = dec.nextElementSibling;
     const orig = dec.querySelector('td, th');
     if (!cell || !orig || !cell.matches('td, th')) return;
-    const clone = orig.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('.md-glue, .md-marker').forEach((g) => g.remove());
-    const old = (clone.textContent ?? '').trim();
+    const removed = deletedWords(cellText(orig), cellText(cell));
     seen.add(cell);
-    if (cell.getAttribute('data-mdrtl-old') !== old) {
-      cell.setAttribute('data-mdrtl-old', old);
+    if (cell.getAttribute('data-mdrtl-old') !== removed) {
+      cell.setAttribute('data-mdrtl-old', removed);
       changed = true;
     }
   });
@@ -256,6 +316,22 @@ function refreshDiffHighlights(): void {
   });
 }
 
+/**
+ * نص الفقرة المحيطة بالسطر: إن كان سطر فقرة عادياً تُضم إليه الأسطر المجاورة غير الفارغة التي بلا بادئة،
+ * فيتطابق اتجاه المؤشر مع اتجاه الفقرة المعروضة (المحسوب بأغلبية كلماتها).
+ */
+function paragraphAround(text: string, start: number, end: number): string {
+  const lines = text.split('\n');
+  let idx = text.slice(0, start).split('\n').length - 1;
+  const plain = (l: string | undefined) => l !== undefined && l.trim() !== '' && (LINE_PREFIX.exec(l)?.[0].length ?? 0) === 0 && !/^\s*(\||```|~~~)/.test(l);
+  if (!plain(lines[idx])) return text.slice(start, end);
+  let a = idx;
+  let b = idx;
+  while (plain(lines[a - 1])) a--;
+  while (plain(lines[b + 1])) b++;
+  return lines.slice(a, b + 1).join('\n');
+}
+
 /** اتجاه السطر الذي فيه المؤشر (من النص المصدر، فلا يعتمد على بنية الصفحة). */
 function caretLine(): { start: number; end: number; contentStart: number; dir: Resolved } | undefined {
   const sel = model.selection.get();
@@ -268,7 +344,7 @@ function caretLine(): { start: number; end: number; contentStart: number; dir: R
   const line = text.slice(start, end);
   const prefix = LINE_PREFIX.exec(line)?.[0].length ?? 0;
   const dir: Resolved =
-    state.mode !== 'auto' ? state.mode : firstStrong(line) ?? state.dominant;
+    state.mode !== 'auto' ? state.mode : majorityDirection(stripNonProse(paragraphAround(text, start, end))) ?? state.dominant;
   return { start, end, contentStart: start + prefix, dir };
 }
 
@@ -327,10 +403,13 @@ function updateStats(): void {
   const added = view.element.querySelectorAll('.md-diff-added, .mdrtl-added').length;
   const modified = view.element.querySelectorAll('.md-diff-modified, .mdrtl-modified').length;
   const removed = view.element.querySelectorAll('.md-diff-decoration .md-diff-removed').length;
+  const original = state.side === 'original';
   const text =
     added + modified + removed === 0
       ? labels.noChanges
-      : `+${added} ${labels.added}  ~${modified} ${labels.modified}  −${removed} ${labels.removed}`;
+      : original
+        ? `−${added} ${labels.removed}  ~${modified} ${labels.modified}`
+        : `+${added} ${labels.added}  ~${modified} ${labels.modified}  −${removed} ${labels.removed}`;
   if (el.textContent !== text) el.textContent = text;
 }
 
@@ -345,6 +424,18 @@ function gotoChange(delta: number): void {
   b.classList.add('mdrtl-flash');
 }
 
+/** الخط وحجمه وارتفاع السطر من إعدادات الإضافة (متغيرات سمة المكتبة)، ودقة الفروقات. */
+function applyAppearance(): void {
+  const a = state.appearance;
+  const root = document.documentElement.style;
+  if (!a) return;
+  if (a.fontFamily) root.setProperty('--markdown-font-family', a.fontFamily);
+  else root.removeProperty('--markdown-font-family');
+  root.setProperty('--markdown-font-size', `${a.fontSize}px`);
+  root.setProperty('--markdown-line-height', String(a.lineHeight));
+  document.body.classList.toggle('mdrtl-block-granularity', a.granularity === 'block');
+}
+
 function applyReadonly(): void {
   model.readonlyMode.set(state.readonly, undefined);
 }
@@ -352,6 +443,7 @@ function applyReadonly(): void {
 function applyDiffState(): void {
   model.baseline.set(state.diff ? new StringValue(state.diff.baseline) : undefined, undefined);
   document.body.classList.toggle('mdrtl-diff', !!state.diff);
+  document.body.classList.toggle('mdrtl-original-side', state.side === 'original');
   changeIndex = -1;
   scheduleApplyDirection();
   setTimeout(refreshDiffHighlights, 400);
@@ -385,16 +477,22 @@ function renderToolbar(): void {
   toolbar.append(diffBtn);
 
   if (state.diff) {
-    const sel = el('select', { title: labels.compareWith });
-    const kinds = state.baselineKind === 'ref' ? (['ref', 'git', 'saved'] as const) : (['git', 'saved'] as const);
-    for (const b of kinds) {
-      sel.append(el('option', { value: b, selected: state.baselineKind === b }, labels[b]));
+    if (state.side === 'original') toolbar.append(el('span', { class: 'note side', title: labels.originalSideTitle }, labels.originalSide));
+    const sel = el('select', { title: labels.compareWith, 'aria-label': labels.compareWith });
+    let group: HTMLOptGroupElement | undefined;
+    for (const o of state.baselineOptions) {
+      const opt = el('option', { value: o.value, title: o.title, selected: o.value === state.baseline }, o.label);
+      if (o.group) {
+        if (group?.label !== o.group) sel.append((group = el('optgroup', { label: o.group })));
+        group.append(opt);
+      } else {
+        group = undefined;
+        sel.append(opt);
+      }
     }
-    sel.addEventListener('change', () => sel.value !== 'ref' && post({ type: 'setBaseline', baseline: sel.value }));
+    sel.addEventListener('change', () => post({ type: 'setBaseline', baseline: sel.value }));
     toolbar.append(sel);
-    if (state.diff.source !== state.baselineKind) {
-      toolbar.append(el('span', { class: 'note', title: labels.fallbackNote }, state.diff.source === 'saved' ? labels.saved : labels.empty));
-    }
+    if (state.notice) toolbar.append(el('span', { class: 'note', title: state.notice }, '⚠'));
     toolbar.append(el('span', { id: 'stats', class: 'stat' }));
     const prev = el('button', { title: labels.prev, 'aria-label': labels.prev }, '↑');
     prev.addEventListener('click', () => gotoChange(-1));
@@ -474,9 +572,12 @@ function start(init: InitMessage): void {
     true,
   );
   window.addEventListener('blur', flush);
+  // لجانبَي المقارنة جنباً إلى جنب: يعرف المضيف أيّ جانب تعمل عليه أوامر المحرر
+  window.addEventListener('focus', () => post({ type: 'focus' }));
   document.addEventListener('visibilitychange', flush);
 
   renderToolbar();
+  applyAppearance();
   applyReadonly();
   applyDiffState();
   if (!state.readonly) view.focus();
@@ -496,6 +597,7 @@ window.addEventListener('message', (event: MessageEvent) => {
       const diffChanged = JSON.stringify(state.diff) !== JSON.stringify(msg.state.diff);
       state = msg.state;
       renderToolbar();
+      applyAppearance();
       applyReadonly();
       if (diffChanged) applyDiffState();
       else scheduleApplyDirection();

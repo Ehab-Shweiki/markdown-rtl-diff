@@ -2,7 +2,7 @@
   "name": "markdown-rtl-diff",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "open-source",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -21,6 +21,9 @@
   "engines": {
     "vscode": "^1.90.0"
   },
+  "enabledApiProposals": [
+    "customEditorDiffs"
+  ],
   "categories": [
     "Programming Languages",
     "Visualization"
@@ -89,6 +92,11 @@
       {
         "command": "markdownRtl.setDiffBaseline",
         "title": "%cmd.setDiffBaseline%",
+        "category": "Markdown RTL"
+      },
+      {
+        "command": "markdownRtl.enableInlineDiffs",
+        "title": "%cmd.enableInlineDiffs%",
         "category": "Markdown RTL"
       },
       {
@@ -275,7 +283,7 @@
         },
         "markdownRtl.diff.openDiffsInline": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "description": "%cfg.diff.openDiffsInline%"
         },
         "markdownRtl.preview.fontFamily": {
@@ -318,6 +326,7 @@
     "@vscode/markdown-editor": "0.0.2-193",
     "diff": "^8.0.2",
     "highlight.js": "^11.11.1",
+    "jsonc-parser": "^3.3.1",
     "markdown-it": "^14.1.0"
   },
   "devDependencies": {

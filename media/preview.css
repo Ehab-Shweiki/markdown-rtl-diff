@@ -134,3 +134,7 @@ pre ins.diff-ins, pre del.diff-del { display: inline; }
 @keyframes flash { from { outline: 2px solid var(--vscode-focusBorder); } to { outline: 2px solid transparent; } }
 
 @media print { #toolbar { display: none; } }
+
+/* محاذاة الخلايا وفق اتجاه الجدول لا اتجاه كل خلية */
+.markdown-body table:dir(rtl) :is(th, td) { text-align: right; }
+.markdown-body table:dir(ltr) :is(th, td) { text-align: left; }

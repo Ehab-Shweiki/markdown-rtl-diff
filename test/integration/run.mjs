@@ -1,5 +1,6 @@
 // يشغّل اختبار التكامل داخل VS Code (يتطلب شاشة؛ على Linux بلا واجهة: xvfb-run)
 // ينشئ مساحة عمل فيها مستودع Git بإيداعين وتعديلات غير مودعة، لاختبار نوافذ المقارنة من Source Control.
+// MDRTL_PROPOSED=1 يفعّل واجهة المقارنة في نافذة واحدة (customEditorDiffs)، وبدونه تُختبر المقارنة جنباً إلى جنب.
 import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -62,6 +63,17 @@ await runTests({
   vscodeExecutablePath,
   extensionDevelopmentPath: root,
   extensionTestsPath: join(root, 'test/integration/suite.js'),
-  extensionTestsEnv: { SHOT_DIR: process.env.SHOT_DIR || '', MDRTL_TYPE: process.env.MDRTL_TYPE || '' },
-  launchArgs: [workspace, '--disable-extensions', '--no-sandbox', '--disable-gpu', '--user-data-dir', userData, '--skip-welcome', '--skip-release-notes'],
+  extensionTestsEnv: { SHOT_DIR: process.env.SHOT_DIR || '', MDRTL_TYPE: process.env.MDRTL_TYPE || '', MDRTL_PROPOSED: process.env.MDRTL_PROPOSED || '' },
+  launchArgs: [
+    workspace,
+    '--disable-extensions',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--user-data-dir',
+    userData,
+    '--skip-welcome',
+    '--skip-release-notes',
+    // MDRTL_PROPOSED=1: كما لو أضاف المستخدم الإضافة إلى "enable-proposed-api" في argv.json
+    ...(process.env.MDRTL_PROPOSED ? ['--enable-proposed-api', 'open-source.markdown-rtl-diff'] : []),
+  ],
 });

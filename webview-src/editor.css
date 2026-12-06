@@ -3,27 +3,27 @@
 html, body {
   margin: 0;
   padding: 0;
-  height: 100%;
+  min-height: 100%;
   color: var(--vscode-editor-foreground);
   background: var(--vscode-editor-background);
 }
 body {
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
   font-family: var(--vscode-font-family);
 }
 #host {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   position: relative;
 }
-#host > * {
-  height: 100%;
-}
 
-/* ───── شريط الأدوات ───── */
+/* ───── شريط الأدوات: ثابت أعلى النافذة أثناء التمرير ───── */
 #toolbar {
   flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -32,10 +32,11 @@ body {
   font-size: 12px;
   background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
-  opacity: 0.7;
-  transition: opacity 0.15s;
+  box-shadow: 0 2px 4px -2px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
 }
-#toolbar:hover, #toolbar:focus-within, body.mdrtl-diff #toolbar { opacity: 1; }
+/* الخلفية معتمة دائماً (فلا يظهر النص تحتها)، والعناصر أخفّ قليلاً حتى يمرّ المؤشر */
+#toolbar > * { opacity: 0.75; transition: opacity 0.15s; }
+#toolbar:hover > *, #toolbar:focus-within > *, body.mdrtl-diff #toolbar > * { opacity: 1; }
 #toolbar button, #toolbar select {
   font: inherit;
   color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
@@ -52,6 +53,8 @@ body {
 #toolbar button:focus-visible, #toolbar select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 #toolbar .end { margin-inline-start: auto; font-family: var(--vscode-editor-font-family, monospace); }
 #toolbar .note { opacity: 0.8; font-style: italic; }
+#toolbar .note.side { font-style: normal; font-weight: 600; padding: 1px 6px; border-radius: 3px; background: color-mix(in srgb, var(--vscode-editorGutter-deletedBackground, #f85149) 25%, transparent); }
+#toolbar select { max-width: min(28em, 60vw); text-overflow: ellipsis; }
 #toolbar .stat { padding: 1px 6px; border-radius: 3px; border: 1px solid var(--vscode-widget-border, rgba(128,128,128,.4)); white-space: pre; }
 .segmented { display: inline-flex; }
 .segmented button { border-radius: 0 !important; }
@@ -227,3 +230,22 @@ tr.mdrtl-modified > td:first-of-type::after { background: var(--vscode-editorGut
 /* الجدول يُحاذى وفق اتجاهه هو لا اتجاه المستند (جدول إنجليزي في مستند عربي يبدأ من اليسار) */
 .md-table-wrapper[dir="ltr"] { margin-left: 0; margin-right: auto; }
 .md-table-wrapper[dir="rtl"] { margin-right: 0; margin-left: auto; }
+
+/* محاذاة الخلايا وفق اتجاه الجدول (تلقائياً بأغلبية الكلمات أو يدوياً)، والسمة تفرض اليسار دائماً.
+   المحاذاة الصريحة في Markdown (:---:) تُطبَّق كنمط مضمّن فتتقدّم على هذا. */
+.md-editor .md-table:dir(rtl) td, .md-editor .md-table:dir(rtl) th { text-align: right; }
+.md-editor .md-table:dir(ltr) td, .md-editor .md-table:dir(ltr) th { text-align: left; }
+
+/* markdownRtl.diff.granularity = block: أشرطة الكتل فقط بلا إبراز الكلمات */
+body.mdrtl-block-granularity .md-diff-ins-rect, body.mdrtl-block-granularity .md-diff-del-rect { display: none; }
+
+/* ───── الجانب الأصلي في مقارنة جنباً إلى جنب: الأساس هو الجانب المعدّل،
+   فما «أُضيف» هنا هو ما حُذف هناك (أحمر)، وما حُذف هنا لا يُعرض ───── */
+body.mdrtl-original-side .md-diff-ins-rect { background: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.3)); }
+body.mdrtl-original-side .md-diff-del-rect,
+body.mdrtl-original-side .md-diff-decoration,
+body.mdrtl-original-side [data-mdrtl-old]::before { display: none !important; }
+body.mdrtl-original-side .md-diff-added::before,
+body.mdrtl-original-side .mdrtl-added:not(tr)::before,
+body.mdrtl-original-side tr.mdrtl-added > td:first-of-type::after { background: var(--vscode-editorGutter-deletedBackground, #f85149); }
+body.mdrtl-original-side .md-diff-added { background: color-mix(in srgb, var(--vscode-diffEditor-removedTextBackground, rgba(255,0,0,.3)) 45%, transparent); }
