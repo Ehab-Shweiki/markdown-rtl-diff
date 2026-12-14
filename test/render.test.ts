@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRenderer } from '../src/renderer';
+import { createRenderer, githubSlug } from '../src/renderer';
 import { renderDiff, mergeWithMarkers, markersToHtml, splitBlocks } from '../src/diff';
 import { firstStrongDirection, dominantDirection, majorityDirection, stripFrontMatter, stripNonProse } from '../src/rtl';
 
@@ -122,4 +122,25 @@ test('different block types are not paired as modified', () => {
 test('no changes', () => {
   const { stats } = renderDiff(md(), '# a\n\nb\n', '# a\n\nb\n', {});
   assert.deepEqual(stats, { added: 0, removed: 0, modified: 0 });
+});
+
+test('changed image alt text does not leak diff markup into attributes', () => {
+  const { html } = renderDiff(
+    md(),
+    '![التغييرات عند فتح ملف من Source Control](a.png)\n',
+    '![التغييرات في نافذة واحدة باسم التبويب نفسه](a.png)\n',
+    {},
+  );
+  const img = /<img[^>]*>/.exec(html)?.[0] ?? '';
+  assert.ok(img, 'image rendered');
+  assert.ok(!/diff-(ins|del)/.test(img), `no diff tags inside <img>: ${img}`);
+  assert.ok(!/[\uE000-\uE003]/.test(html), 'no leftover private-use markers');
+});
+
+test('github-compatible heading slugs', () => {
+  assert.equal(githubSlug('الإعداد الأولي للمشروع'), 'الإعداد-الأولي-للمشروع');
+  assert.equal(githubSlug('Hello, World! (v2)'), 'hello-world-v2');
+  assert.equal(githubSlug('snake_case  name'), 'snake_case--name');
+  const html = createRenderer({ allowHtml: false }).render('## مُقدّمة: البداية\n');
+  assert.match(html, /id="مُقدّمة-البداية"/);
 });

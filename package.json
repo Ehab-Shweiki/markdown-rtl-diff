@@ -318,7 +318,7 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node esbuild.mjs --test && node --test dist-test/render.test.js",
+    "test": "node esbuild.mjs --test && node --test dist-test/*.test.js",
     "package": "npm run typecheck && npm run build && vsce package --no-dependencies",
     "test:vscode": "npm run build && node test/integration/run.mjs"
   },

@@ -72,6 +72,18 @@ function blockDirection(tokens: Token[], openIdx: number): Resolved | undefined 
   return majorityDirection(text);
 }
 
+/**
+ * معرّف العنوان بطريقة GitHub (github-slugger) حتى تعمل روابط #عنوان المكتوبة لـ GitHub:
+ * أحرف صغيرة، حذف علامات الترقيم (مع إبقاء _ و-)، وكل مسافة تصبح «-».
+ */
+export function githubSlug(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\p{Pc}\s-]/gu, '')
+    .replace(/ /g, '-');
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -173,11 +185,7 @@ export function createRenderer(opts: RendererOptions): MarkdownIt {
     for (let i = 0; i < tokens.length; i++) {
       if (tokens[i].type !== 'heading_open') continue;
       const text = inlineText(tokens[i + 1]);
-      let slug = text
-        .trim()
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}\p{M}\s-]/gu, '')
-        .replace(/\s+/g, '-');
+      let slug = githubSlug(text);
       const n = env.slugs.get(slug) ?? 0;
       env.slugs.set(slug, n + 1);
       if (n > 0) slug += `-${n}`;

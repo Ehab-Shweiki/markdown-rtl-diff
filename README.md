@@ -75,7 +75,7 @@
 - **Open With…**: انقر بزر الفأرة الأيمن على ملف `.md` واختر **Open With…** (أو من لوحة الأوامر **Reopen Editor With…**)، ثم **Markdown Editor (RTL & Diff)**.
 - **جعله الطريقة الافتراضية**: من القائمة نفسها اختر **Configure default editor for '*.md'…** ثم اختر الإضافة.
 - **زر في شريط عنوان محرر النص**: **Open in Markdown Editor (RTL & Diff)**.
-- **معاينة جانبية** (للقراءة، مبنية على markdown-it): <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>.
+- **معاينة جانبية** (للقراءة، مبنية على markdown-it): <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>. فروقاتها تقارن الجدول صفاً بصف والقائمة بنداً ببند، وتقابل الكتلة المعدَّلة بأشبه كتلة في النسخة الأخرى.
 - زر **{ }** يفتح نص الملف الخام بجانب المحرر.
 
 ## التثبيت
@@ -186,4 +186,4 @@ An MIT-licensed VS Code extension providing a **WYSIWYG Markdown editor** built 
   - Inside the editor, compare against the other side of the diff, Git HEAD, the saved file, or any commit in the file's history (rename-aware), from the sticky toolbar. **⇆ Text diff** switches back to VS Code's text diff with the same name.
   - `markdownRtl.diff.openDiffsInline` (off by default) reopens Markdown text diffs in this viewer automatically.
 - The font, size, line-height and diff-granularity settings apply to the editor as well as the side preview.
-- A read-only side preview (markdown-it) is still available.
+- A read-only side preview (markdown-it) is still available. Its diff compares a table row by row and a list item by item, and pairs a changed block with the most alike block of the other version.

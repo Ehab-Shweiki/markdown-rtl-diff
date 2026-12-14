@@ -128,6 +128,16 @@ body:has(.diff-mode) #toolbar { opacity: 1; }
 .diff-modified-split > div { padding-top: 2px; }
 .diff-block.diff-modified { border-inline-start-color: var(--diff-modified-line); }
 ins.diff-ins { text-decoration: none; background: var(--diff-added-bg); border-radius: 2px; box-shadow: 0 1px 0 var(--diff-added-line); }
+/* جدول معدَّل صفاً بصف، وقائمة معدَّلة بنداً ببند: خط في بداية الصف أو البند بلون ما حدث له */
+tr.diff-removed td, tr.diff-removed th { background: var(--diff-removed-bg); }
+tr.diff-added td, tr.diff-added th { background: var(--diff-added-bg); }
+tr.diff-removed > :first-child { border-inline-start: 3px solid var(--diff-removed-line); }
+tr.diff-added > :first-child { border-inline-start: 3px solid var(--diff-added-line); }
+tr.diff-mod > :first-child { border-inline-start: 3px solid var(--diff-modified-line); }
+li.diff-removed, li.diff-added, li.diff-mod { border-inline-start: 3px solid transparent; padding-inline-start: 6px; border-radius: 2px; }
+li.diff-removed { border-inline-start-color: var(--diff-removed-line); background: var(--diff-removed-bg); }
+li.diff-added { border-inline-start-color: var(--diff-added-line); background: var(--diff-added-bg); }
+li.diff-mod { border-inline-start-color: var(--diff-modified-line); }
 del.diff-del { background: var(--diff-removed-bg); text-decoration: line-through; text-decoration-color: var(--diff-removed-line); border-radius: 2px; }
 pre ins.diff-ins, pre del.diff-del { display: inline; }
 .diff-block.flash { animation: flash 0.9s ease-out; }

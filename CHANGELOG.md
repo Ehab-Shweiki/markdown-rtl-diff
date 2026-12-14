@@ -1,5 +1,25 @@
 # سجل التغييرات / Changelog
 
+## Unreleased
+
+إصلاحات في فروقات **المعاينة الجانبية**، منقولة من نسخة النواة نفسها في تطبيق أندرويد [docs-rtl-reader-android](https://github.com/Ehab-Shweiki/docs-rtl-reader-android). المحرر المنسّق وعارض المقارنة فيه لم يتغيّرا.
+
+- **الجدول المعدَّل جدول واحد يُقارَن صفاً بصف:** الصف الذي لم يتغيّر بلا علامة، والمعدَّل تُبرز فيه الكلمات المتغيرة وحدها، والمحذوف يبقى في مكانه، والمضاف موسوم. كان الجدول القديم والجديد يُعرضان كاملين.
+- **القائمة المعدَّلة قائمة واحدة تُقارَن بنداً ببند:** البند المحذوف مشطوب في مكانه، والمضاف موسوم، والمعدَّل تُبرز فيه الكلمات المتغيرة وحدها. القائمة المرقّمة تبقى بأرقامها، والقائمة المتداخلة متداخلة. كان البند المحذوف والمضاف يبدوان بندين تغيّرت كلماتهما.
+- **الكتلة المعدَّلة تُقابَل بأشبه كتلة** من نوعها في النسخة الأخرى، لا بالتالية في الترتيب. العنوان الذي تغيّر اسمه بعد قسم محذوف يظهر الآن تغييراً في الاسم، والقسم قبله محذوفاً.
+- **إصلاح:** تغيير وصف صورة (نص `alt`) كان يُدخل وسوم الفروقات داخل خاصية الصورة فيكسرها.
+- **معرّفات العناوين كما يصنعها GitHub:** تبقى `_`، وكل مسافة تصبح `-`، فتعمل روابط `#عنوان` المكتوبة لـ GitHub داخل المعاينة.
+
+---
+
+Fixes to the **side preview's** diff, carried from the same core in the Android app [docs-rtl-reader-android](https://github.com/Ehab-Shweiki/docs-rtl-reader-android). The rendered editor and its diff viewer are unchanged.
+
+- **A changed table is one table, compared row by row:** unchanged rows unmarked, a changed row with only its changed words marked, a removed row kept in place, an added row tinted. The old and the new table used to be shown whole.
+- **A changed list is one list, compared item by item:** a removed item struck through in place, an added item marked, a changed item with only its changed words marked; numbered lists keep their numbers and nested lists stay nested. A removed and an added item used to read as two items whose words changed.
+- **A changed block is paired with the most alike block** of its kind in the other version, not the next one in order: a heading renamed after a removed section now reads as renamed, and the section as removed.
+- **Fixed:** a changed image description (`alt` text) put diff tags inside the image's attribute and broke it.
+- **GitHub-style heading ids:** `_` is kept and every space becomes `-`, so `#heading` links written for GitHub work in the preview.
+
 ## 0.3.0
 
 - **عارض مقارنة لا يستولي على المقارنات:** لم تعد الإضافة تستبدل نوافذ المقارنة النصية بملف منسّق باسم الملف. تختار المحرر لأي مقارنة من **Reopen Editor With…** فيبقى **اسم التبويب كما هو**، ويمكن اختيار أي عارض آخر.

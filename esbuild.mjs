@@ -1,4 +1,5 @@
 import * as esbuild from 'esbuild';
+import { readdirSync } from 'node:fs';
 
 const watch = process.argv.includes('--watch');
 const test = process.argv.includes('--test');
@@ -23,7 +24,8 @@ const webview = {
 };
 
 if (test) {
-  await esbuild.build({ ...node, entryPoints: ['test/render.test.ts'], outdir: 'dist-test' });
+  const entryPoints = readdirSync('test').filter((f) => f.endsWith('.test.ts')).map((f) => `test/${f}`);
+  await esbuild.build({ ...node, entryPoints, outdir: 'dist-test' });
 } else {
   const contexts = [
     await esbuild.context({ ...node, entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', external: ['vscode'], minify: !watch }),
