@@ -28,5 +28,9 @@
   "customEditor.displayName": "Markdown Editor (RTL & Diff)",
   "cmd.openEditor": "Open in Markdown Editor (RTL & Diff)",
   "cmd.openChangesInline": "Open Changes Inline (Rendered)",
+  "cfg.diff.layout": "How the preview lays out changes.",
+  "cfg.diff.layout.auto": "Side by side when the preview is at least 840 pixels wide, otherwise inline.",
+  "cfg.diff.layout.inline": "Changes in place in the new version, the old text struck through under it.",
+  "cfg.diff.layout.sideBySide": "The old version in one column and the new one beside it, each with its own changes marked.",
   "cfg.diff.openDiffsInline": "Automatically reopen text diffs of Markdown files (Source Control, Timeline, Open Changes) in Markdown Editor (RTL & Diff), keeping the tab name. Off by default: choose the editor for a diff with \"Reopen Editor With…\" instead. Shows one window when one-window diffs are enabled (command \"Enable One-Window Diffs\"), otherwise both sides rendered side by side."
 }

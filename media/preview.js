@@ -6,6 +6,8 @@
   const content = document.getElementById('content');
   const toolbar = document.getElementById('toolbar');
   const userStyle = document.getElementById('user-style');
+  // السكربتات التي تُحمَّل لاحقاً (KaTeX و Mermaid) تأخذ nonce هذا السكربت، وإلا ترفضها سياسة الأمان
+  const scriptNonce = (document.currentScript && document.currentScript.nonce) || '';
 
   let state = vscode.getState() || {};
   let last = null;
@@ -62,6 +64,16 @@
       sel.addEventListener('change', () => vscode.postMessage({ type: 'setBaseline', baseline: sel.value }));
       toolbar.append(sel);
 
+      // طريقة العرض: تلقائي (بعرض المعاينة)، أو في مكانها، أو جنباً إلى جنب
+      const lay = el('select', { title: L.layout, 'aria-label': L.layout });
+      for (const [v, label] of [['auto', L.layoutAuto], ['inline', L.layoutInline], ['sideBySide', L.layoutSideBySide]]) {
+        const o = el('option', { value: v }, label);
+        if ((last.diff.choice || 'auto') === v) o.selected = true;
+        lay.append(o);
+      }
+      lay.addEventListener('change', () => vscode.postMessage({ type: 'setLayout', layout: lay.value }));
+      toolbar.append(lay);
+
       const s = last.diff.stats || { added: 0, removed: 0, modified: 0 };
       const total = s.added + s.removed + s.modified;
       if (total === 0) {
@@ -79,7 +91,8 @@
   }
 
   function gotoChange(delta) {
-    const blocks = Array.from(content.querySelectorAll('.diff-block'));
+    // في العرض جنباً إلى جنب كل تغيير صف
+    const blocks = Array.from(content.querySelectorAll('.diff-block, .sbs-chg'));
     if (!blocks.length) return;
     changeIndex = (changeIndex + delta + blocks.length) % blocks.length;
     const b = blocks[changeIndex];
@@ -170,8 +183,11 @@
       last = msg;
       content.setAttribute('dir', msg.dir);
       content.classList.toggle('diff-mode', !!msg.diff);
+      content.classList.toggle('sbs-mode', !!msg.diff && msg.diff.layout === 'split');
       const y = window.scrollY;
       content.innerHTML = msg.html;
+      const seq = ++renderSeq;
+      void enhance(content, () => seq === renderSeq);
       const s = msg.style || {};
       userStyle.textContent =
         `.markdown-body{font-size:${Number(s.fontSize) || 14}px;line-height:${Number(s.lineHeight) || 1.6};` +
@@ -191,5 +207,129 @@
     }
   });
 
-  vscode.postMessage({ type: 'ready' });
+  // ───────── عرض المعاينة: يحدد الترتيب التلقائي للمقارنة ─────────
+  let resizeTimer;
+  let lastWidth = window.innerWidth;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      vscode.postMessage({ type: 'viewport', width: lastWidth });
+    }, 150);
+  });
+
+  // ───────── المعادلات (KaTeX) والمخططات (Mermaid) ─────────
+  // لا تُحمَّل المكتبتان إلا حين يكون في المستند ما يحتاجهما، ومن ملفات الإضافة نفسها (لا شبكة).
+  // إن تعذّر الرسم يبقى نص المعادلة أو المخطط ظاهراً.
+  let renderSeq = 0;
+  let diagrams = 0;
+  const loaded = new Map();
+
+  function load(file) {
+    let p = loaded.get(file);
+    if (!p) {
+      p = new Promise((resolve, reject) => {
+        const css = file.endsWith('.css');
+        const e = document.createElement(css ? 'link' : 'script');
+        if (css) {
+          e.rel = 'stylesheet';
+          e.href = `${window.__vendor}/${file}`;
+        } else {
+          e.nonce = scriptNonce;
+          e.src = `${window.__vendor}/${file}`;
+        }
+        e.onload = () => resolve();
+        e.onerror = () => {
+          loaded.delete(file);
+          reject(new Error(`${file} could not be loaded`));
+        };
+        document.head.appendChild(e);
+      });
+      loaded.set(file, p);
+    }
+    return p;
+  }
+
+  /** يمنع المخطط من أن يصغر عن نصف حجمه، فما كان أعرض يُمرَّر أفقياً ولا يضيع نصه. */
+  function keepReadable(svg) {
+    const width = svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width;
+    if (width) svg.style.minWidth = `${Math.round(width * 0.5)}px`;
+  }
+
+  /** سطر الخطأ، ثم تفصيله كما كتبه Mermaid بخط ثابت العرض. */
+  function diagramError(message) {
+    const [first, ...rest] = message.split('\n');
+    const note = document.createElement('div');
+    note.className = 'mermaid-error';
+    note.textContent = `${L.diagramError || 'The diagram could not be drawn'}: ${first}`;
+    const detail = rest.join('\n').trim();
+    if (detail) {
+      const pre = document.createElement('pre');
+      pre.className = 'mermaid-error-detail';
+      pre.dir = 'ltr';
+      pre.textContent = detail;
+      note.appendChild(pre);
+    }
+    return note;
+  }
+
+  const darkTheme = () => document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast');
+
+  async function enhance(root, stillCurrent) {
+    const math = Array.from(root.querySelectorAll('.math[data-tex]'));
+    const charts = Array.from(root.querySelectorAll('.mermaid-block'));
+    const jobs = [];
+    if (math.length) {
+      jobs.push(
+        Promise.all([load('katex.min.js'), load('katex.min.css')])
+          .then(() => {
+            const katex = window.katex;
+            if (!katex || !stillCurrent()) return;
+            for (const m of math) {
+              const display = m.classList.contains('math-display');
+              const target = display ? m.querySelector('.math-src') || m : m;
+              const box = display ? document.createElement('div') : target;
+              katex.render(m.dataset.tex || '', box, { displayMode: display, throwOnError: false });
+              if (box !== target) target.replaceWith(box);
+              m.classList.add('math-done');
+            }
+          })
+          .catch(() => math.forEach((m) => m.classList.add('math-failed'))),
+      );
+    }
+    if (charts.length) {
+      jobs.push(
+        load('mermaid.tiny.js')
+          .then(async () => {
+            const mermaid = window.mermaid;
+            if (!mermaid) throw new Error('mermaid did not start');
+            mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: darkTheme() ? 'dark' : 'default', fontFamily: 'inherit' });
+            for (const c of charts) {
+              if (!stillCurrent()) return;
+              const src = c.querySelector('.mermaid-src');
+              if (!src) continue;
+              try {
+                const { svg } = await mermaid.render(`mmd-${++diagrams}`, src.textContent || '');
+                if (!stillCurrent()) return;
+                const box = document.createElement('div');
+                box.className = 'mermaid-svg';
+                box.innerHTML = svg;
+                keepReadable(box.querySelector('svg'));
+                src.replaceWith(box);
+              } catch (e) {
+                // Mermaid يترك عنصر الخطأ في الصفحة: يُزال، ويبقى النص مع سطر يقول لماذا
+                const stray = document.getElementById(`dmmd-${diagrams}`);
+                if (stray) stray.remove();
+                c.appendChild(diagramError(String((e && e.message) || e)));
+              }
+            }
+          })
+          .catch(() => charts.forEach((c) => c.classList.add('mermaid-failed'))),
+      );
+    }
+    await Promise.all(jobs);
+  }
+
+  vscode.postMessage({ type: 'ready', width: window.innerWidth });
 })();

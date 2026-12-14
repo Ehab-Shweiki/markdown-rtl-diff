@@ -7,12 +7,24 @@
 import * as vscode from 'vscode';
 import { createRenderer, RenderEnv } from './renderer';
 import { Direction, dominantDirection, Resolved, stripFrontMatter } from './rtl';
-import { Granularity, renderDiff, DiffStats } from './diff';
+import { DiffLayout, Granularity, renderDiff, DiffStats } from './diff';
 import { BaselineKind, BaselineProvider } from './baseline';
 import { openMarkdownLink } from './links';
 
 export const VIEW_TYPE = 'markdownRtl.preview';
 const DIR_KEY = 'markdownRtl.dir:';
+/** أقل عرض للمعاينة تُعرض عنده المقارنة جنباً إلى جنب في الوضع التلقائي (كما في تطبيق أندرويد). */
+export const SPLIT_MIN_WIDTH = 840;
+
+/** طريقة عرض التغييرات كما في الإعداد أو شريط الأدوات. */
+export type LayoutChoice = 'auto' | 'inline' | 'sideBySide';
+
+/** يختار الترتيب الفعلي: الاختيار الصريح كما هو، والتلقائي بعرض المعاينة. */
+export function resolveLayout(choice: LayoutChoice, width: number | undefined): DiffLayout {
+  if (choice === 'sideBySide') return 'split';
+  if (choice === 'inline') return 'inline';
+  return (width ?? 0) >= SPLIT_MIN_WIDTH ? 'split' : 'inline';
+}
 
 function isMarkdown(doc: vscode.TextDocument | undefined): doc is vscode.TextDocument {
   return !!doc && doc.languageId === 'markdown';
@@ -40,6 +52,10 @@ class MarkdownView implements vscode.Disposable {
   private renderTimer: NodeJS.Timeout | undefined;
   private renderSeq = 0;
   private lastRevealFromPreview = 0;
+  /** عرض المعاينة كما أخبرت به الصفحة، للوضع التلقائي. */
+  private width: number | undefined;
+  /** الترتيب الذي عُرضت به آخر مقارنة، ليُعاد العرض حين يغيّره تغيّر العرض فقط. */
+  private shownLayout: DiffLayout | undefined;
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
@@ -78,6 +94,8 @@ class MarkdownView implements vscode.Disposable {
 
   private shellHtml(webview: vscode.Webview): string {
     const media = (f: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.mgr.extensionUri, 'media', f));
+    // KaTeX و Mermaid يُحمَّلان من هنا حين يكون في المستند معادلة أو مخطط
+    const vendor = webview.asWebviewUri(vscode.Uri.joinPath(this.mgr.extensionUri, 'dist', 'vendor')).toString();
     const n = nonce();
     const csp = [
       `default-src 'none'`,
@@ -104,6 +122,11 @@ class MarkdownView implements vscode.Disposable {
       modified: vscode.l10n.t('modified'),
       noChanges: vscode.l10n.t('No changes'),
       fromFile: vscode.l10n.t('set in file front matter'),
+      layout: vscode.l10n.t('Layout of changes'),
+      layoutAuto: vscode.l10n.t('Auto'),
+      layoutInline: vscode.l10n.t('Inline'),
+      layoutSideBySide: vscode.l10n.t('Side by side'),
+      diagramError: vscode.l10n.t('The diagram could not be drawn'),
     };
     const uiRtl = /^(ar|he|fa|ur)/.test(vscode.env.language);
     return `<!DOCTYPE html>
@@ -119,7 +142,7 @@ class MarkdownView implements vscode.Disposable {
 <body>
 <div id="toolbar" dir="${uiRtl ? 'rtl' : 'ltr'}"></div>
 <main id="content" class="markdown-body"></main>
-<script nonce="${n}">window.__labels = ${JSON.stringify(labels)};</script>
+<script nonce="${n}">window.__labels = ${JSON.stringify(labels)}; window.__vendor = ${JSON.stringify(vendor)};</script>
 <script nonce="${n}" src="${media('preview.js')}"></script>
 </body>
 </html>`;
@@ -170,7 +193,9 @@ class MarkdownView implements vscode.Disposable {
       const baseline = await this.mgr.baselines.get(doc, this.mgr.baselineKind);
       if (seq !== this.renderSeq) return;
       const oldBody = stripFrontMatter(baseline.text).body;
-      const res = renderDiff(md, oldBody, body, env, cfg.get<Granularity>('diff.granularity', 'word'));
+      const layout = resolveLayout(this.mgr.layoutChoice(doc.uri), this.width);
+      this.shownLayout = layout;
+      const res = renderDiff(md, oldBody, body, env, cfg.get<Granularity>('diff.granularity', 'word'), layout);
       html = res.html;
       stats = res.stats;
       baselineSource = baseline.source;
@@ -185,7 +210,9 @@ class MarkdownView implements vscode.Disposable {
       dir: bodyDir,
       mode: state.direction,
       directionSource: state.directionSource,
-      diff: diffEnabled ? { stats, source: baselineSource } : undefined,
+      diff: diffEnabled
+        ? { stats, source: baselineSource, layout: this.shownLayout, choice: this.mgr.layoutChoice(doc.uri) }
+        : undefined,
       style: {
         fontFamily: cfg.get<string>('preview.fontFamily', ''),
         fontSize: cfg.get<number>('preview.fontSize', 14),
@@ -246,7 +273,18 @@ class MarkdownView implements vscode.Disposable {
     const uri = this.resource;
     switch (msg.type) {
       case 'ready':
+        this.width = Number(msg.width) || undefined;
         this.scheduleRender(0);
+        break;
+      case 'viewport': {
+        // يُعاد العرض فقط إن غيّر العرض الجديد ترتيب المقارنة في الوضع التلقائي
+        this.width = Number(msg.width) || undefined;
+        if (!this.mgr.isDiffEnabled || !uri) break;
+        if (resolveLayout(this.mgr.layoutChoice(uri), this.width) !== this.shownLayout) this.scheduleRender(0);
+        break;
+      }
+      case 'setLayout':
+        this.mgr.setLayout(msg.layout as LayoutChoice);
         break;
       case 'setDirection':
         if (uri) await this.mgr.setManualDirection(uri, msg.dir as Direction);
@@ -291,6 +329,7 @@ export class PreviewManager implements vscode.Disposable {
   private readonly views = new Set<MarkdownView>();
   private diffEnabled: boolean;
   private baselineOverride: BaselineKind | undefined;
+  private layoutOverride: LayoutChoice | undefined;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly _onDidChangeState = new vscode.EventEmitter<void>();
   readonly onDidChangeState = this._onDidChangeState.event;
@@ -327,7 +366,7 @@ export class PreviewManager implements vscode.Disposable {
   }
 
   resourceRoots(uri: vscode.Uri | undefined): vscode.Uri[] {
-    const roots = [vscode.Uri.joinPath(this.context.extensionUri, 'media')];
+    const roots = [vscode.Uri.joinPath(this.context.extensionUri, 'media'), vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'vendor')];
     for (const f of vscode.workspace.workspaceFolders ?? []) roots.push(f.uri);
     if (uri && uri.scheme === 'file') roots.push(vscode.Uri.joinPath(uri, '..'));
     return roots;
@@ -403,6 +442,16 @@ export class PreviewManager implements vscode.Disposable {
 
   setBaseline(kind: BaselineKind): void {
     this.baselineOverride = kind;
+    this.renderAll();
+  }
+
+  /** طريقة عرض التغييرات: ما اختير في شريط الأدوات، وإلا الإعداد. */
+  layoutChoice(uri: vscode.Uri | undefined): LayoutChoice {
+    return this.layoutOverride ?? vscode.workspace.getConfiguration('markdownRtl', uri).get<LayoutChoice>('diff.layout', 'auto');
+  }
+
+  setLayout(choice: LayoutChoice): void {
+    this.layoutOverride = choice;
     this.renderAll();
   }
 
