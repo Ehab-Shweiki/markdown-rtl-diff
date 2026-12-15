@@ -75,7 +75,11 @@
 - **Open With…**: انقر بزر الفأرة الأيمن على ملف `.md` واختر **Open With…** (أو من لوحة الأوامر **Reopen Editor With…**)، ثم **Markdown Editor (RTL & Diff)**.
 - **جعله الطريقة الافتراضية**: من القائمة نفسها اختر **Configure default editor for '*.md'…** ثم اختر الإضافة.
 - **زر في شريط عنوان محرر النص**: **Open in Markdown Editor (RTL & Diff)**.
-- **معاينة جانبية** (للقراءة، مبنية على markdown-it): <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>.
+- **معاينة جانبية** (للقراءة، مبنية على markdown-it): <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>Ctrl</kbd>+<kbd>R</kbd>. فروقاتها تقارن الجدول صفاً بصف والقائمة بنداً ببند، وتقابل الكتلة المعدَّلة بأشبه كتلة في النسخة الأخرى. وفيها:
+  - **جنباً إلى جنب أو في مكانها:** قائمة في شريط أدواتها تختار طريقة عرض التغييرات. «تلقائي» يعرضها جنباً إلى جنب حين تكون المعاينة عريضة (840 بكسل أو أكثر): النسخة القديمة في عمود وفيها ما حُذف، والجديدة بجانبها وفيها ما أُضيف.
+  - **صف الجدول الذي تغيّر تنسيقه مع كلماته** (كلمة دخلت الخط الغامق مثلاً) يظهر قديماً وتحته الجديد، في كلٍّ كلماته المتغيرة، لا الجدول كله مرتين. والفقرة التي تغيّر تنسيقها تُعلَّم كلماتها في جهتيها.
+  - **المعادلات** (`$...$` و`$$...$$` وكتلة ` ```math `، بصيغة GitHub) تُرسم بـ KaTeX، و**المخططات** (كتلة ` ```mermaid `) تُرسم بـ Mermaid. لا تُحمَّلان إلا حين يكون في الملف ما يحتاجهما، ومن ملفات الإضافة نفسها دون شبكة. إن تعذّر رسم مخطط بقي نصه مع سطر يقول لماذا.
+  - **HTML الخام في المقارنة متوازن:** وسم لم يُغلق في كتلة (مثل `<div dir="rtl">` في أول كثير من ملفات README) لا يبتلع ما بعده.
 - زر **{ }** يفتح نص الملف الخام بجانب المحرر.
 
 ## التثبيت
@@ -99,6 +103,7 @@ code --install-extension markdown-rtl-diff-0.3.0.vsix
 | `markdownRtl.diff.enabled` | `false` | تفعيل التغييرات عند الفتح |
 | `markdownRtl.diff.baseline` | `git` | `git` / `saved` |
 | `markdownRtl.diff.granularity` | `word` | `word`: إبراز الكلمات، `block`: أشرطة الهامش فقط (في المحرر والمعاينة) |
+| `markdownRtl.diff.layout` | `auto` | ترتيب التغييرات في المعاينة: `auto` (جنباً إلى جنب إن كان عرضها 840 بكسل أو أكثر)، `inline`، `sideBySide` |
 | `markdownRtl.preview.fontFamily` | `""` | نوع الخط (في المحرر والمعاينة) |
 | `markdownRtl.preview.fontSize` | `14` | حجم الخط (في المحرر والمعاينة) |
 | `markdownRtl.preview.lineHeight` | `1.6` | ارتفاع السطر (في المحرر والمعاينة) |
@@ -186,4 +191,8 @@ An MIT-licensed VS Code extension providing a **WYSIWYG Markdown editor** built 
   - Inside the editor, compare against the other side of the diff, Git HEAD, the saved file, or any commit in the file's history (rename-aware), from the sticky toolbar. **⇆ Text diff** switches back to VS Code's text diff with the same name.
   - `markdownRtl.diff.openDiffsInline` (off by default) reopens Markdown text diffs in this viewer automatically.
 - The font, size, line-height and diff-granularity settings apply to the editor as well as the side preview.
-- A read-only side preview (markdown-it) is still available.
+- A read-only side preview (markdown-it) is still available. Its diff compares a table row by row and a list item by item, and pairs a changed block with the most alike block of the other version. It also has:
+  - **Side by side or inline**, chosen in its toolbar or with `markdownRtl.diff.layout`; *Auto* is side by side when the preview is at least 840 px wide.
+  - A **table row whose formatting changed with its words** shown old then new under it, each with its changed words marked, instead of the whole table twice; a paragraph like that marked on both sides.
+  - **Formulas** (`$...$`, `$$...$$`, ` ```math `) drawn with KaTeX and **diagrams** (` ```mermaid `) drawn with Mermaid, loaded from the extension only when a file has them.
+  - **Raw HTML balanced** in a diff, so an unclosed `<div dir="rtl">` no longer swallows what follows it.

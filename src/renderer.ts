@@ -5,6 +5,7 @@
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import hljs from 'highlight.js/lib/common';
+import { mathPlugin, mathBlockHtml, mermaidHtml } from './math';
 import { Direction, majorityDirection, Resolved } from './rtl';
 
 export interface RenderEnv {
@@ -72,6 +73,18 @@ function blockDirection(tokens: Token[], openIdx: number): Resolved | undefined 
   return majorityDirection(text);
 }
 
+/**
+ * معرّف العنوان بطريقة GitHub (github-slugger) حتى تعمل روابط #عنوان المكتوبة لـ GitHub:
+ * أحرف صغيرة، حذف علامات الترقيم (مع إبقاء _ و-)، وكل مسافة تصبح «-».
+ */
+export function githubSlug(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\p{Pc}\s-]/gu, '')
+    .replace(/ /g, '-');
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -105,6 +118,8 @@ export function createRenderer(opts: RendererOptions): MarkdownIt {
       const t = tokens[i];
       if (t.map && t.nesting >= 0 && !env.noLines) {
         t.attrSet('data-line', String(t.map[0] + offset));
+        // نهاية الكتلة (خارجة): تُعرف بها سطور الكتلة كلها
+        t.attrSet('data-line-end', String(t.map[1] + offset));
         t.attrJoin('class', 'code-line');
       }
       if (t.type === 'fence' || t.type === 'code_block') {
@@ -118,11 +133,16 @@ export function createRenderer(opts: RendererOptions): MarkdownIt {
     }
   });
 
+  // المعادلات: $...$ و$$...$$ (وكتلة ```math أدناه)؛ تُرسم في الصفحة بعد العرض
+  md.use(mathPlugin);
+
   // كتل الشيفرة: تحتفظ بالسمات (data-line, dir) وتضيف صنف اللغة
   md.renderer.rules.fence = (tokens, idx, options) => {
     const t = tokens[idx];
     const info = t.info ? t.info.trim() : '';
     const lang = info.split(/\s+/)[0];
+    if (lang === 'math') return mathBlockHtml(t.attrs, t.content);
+    if (lang === 'mermaid') return mermaidHtml(t.attrs, t.content);
     const body = options.highlight ? options.highlight(t.content, lang, '') : escapeHtml(t.content);
     const attrs = (t.attrs || []).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
     const cls = lang ? ` class="hljs language-${escapeHtml(lang)}"` : ' class="hljs"';
@@ -173,11 +193,7 @@ export function createRenderer(opts: RendererOptions): MarkdownIt {
     for (let i = 0; i < tokens.length; i++) {
       if (tokens[i].type !== 'heading_open') continue;
       const text = inlineText(tokens[i + 1]);
-      let slug = text
-        .trim()
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}\p{M}\s-]/gu, '')
-        .replace(/\s+/g, '-');
+      let slug = githubSlug(text);
       const n = env.slugs.get(slug) ?? 0;
       env.slugs.set(slug, n + 1);
       if (n > 0) slug += `-${n}`;

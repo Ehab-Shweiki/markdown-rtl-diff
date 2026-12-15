@@ -128,9 +128,42 @@ body:has(.diff-mode) #toolbar { opacity: 1; }
 .diff-modified-split > div { padding-top: 2px; }
 .diff-block.diff-modified { border-inline-start-color: var(--diff-modified-line); }
 ins.diff-ins { text-decoration: none; background: var(--diff-added-bg); border-radius: 2px; box-shadow: 0 1px 0 var(--diff-added-line); }
+/* جدول معدَّل صفاً بصف، وقائمة معدَّلة بنداً ببند: خط في بداية الصف أو البند بلون ما حدث له */
+tr.diff-removed td, tr.diff-removed th { background: var(--diff-removed-bg); }
+tr.diff-added td, tr.diff-added th { background: var(--diff-added-bg); }
+tr.diff-removed > :first-child { border-inline-start: 3px solid var(--diff-removed-line); }
+tr.diff-added > :first-child { border-inline-start: 3px solid var(--diff-added-line); }
+tr.diff-mod > :first-child { border-inline-start: 3px solid var(--diff-modified-line); }
+li.diff-removed, li.diff-added, li.diff-mod { border-inline-start: 3px solid transparent; padding-inline-start: 6px; border-radius: 2px; }
+li.diff-removed { border-inline-start-color: var(--diff-removed-line); background: var(--diff-removed-bg); }
+li.diff-added { border-inline-start-color: var(--diff-added-line); background: var(--diff-added-bg); }
+li.diff-mod { border-inline-start-color: var(--diff-modified-line); }
 del.diff-del { background: var(--diff-removed-bg); text-decoration: line-through; text-decoration-color: var(--diff-removed-line); border-radius: 2px; }
 pre ins.diff-ins, pre del.diff-del { display: inline; }
-.diff-block.flash { animation: flash 0.9s ease-out; }
+.diff-block.flash, .sbs-chg.flash { animation: flash 0.9s ease-out; }
+
+/* ───── جنباً إلى جنب: كل كتلة صف، القديم في عمود والجديد بجانبه ───── */
+.markdown-body.sbs-mode { max-width: none; }
+.sbs-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sbs-old, .sbs-new { min-width: 0; padding: 0 12px; border-inline-start: 4px solid transparent; }
+.sbs-old { border-inline-end: 1px solid var(--vscode-textSeparator-foreground, rgba(128,128,128,.35)); }
+.sbs-old > :last-child, .sbs-new > :last-child { margin-bottom: 8px; }
+.sbs-old > :first-child, .sbs-new > :first-child { margin-top: 8px; }
+.sbs-del { background: var(--diff-removed-bg); border-inline-start-color: var(--diff-removed-line); }
+.sbs-add { background: var(--diff-added-bg); border-inline-start-color: var(--diff-added-line); }
+.sbs-modified .sbs-del, .sbs-modified .sbs-add { background: none; border-inline-start-color: var(--diff-modified-line); }
+.sbs-removed .sbs-del { text-decoration: line-through; text-decoration-color: var(--diff-removed-line); opacity: 0.85; }
+.sbs-void { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--vscode-textCodeBlock-background, rgba(128,128,128,.12)) 6px 12px); }
+.sbs table { display: block; width: max-content; max-width: 100%; overflow: auto; }
+
+/* ───── المعادلات والمخططات ───── */
+.math-inline { unicode-bidi: isolate; }
+.math-display, .mermaid-block { margin: 0 0 14px; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.math-display .katex-display { margin: 0.4em 0; }
+.math-src, .mermaid-src { text-align: left; }
+.mermaid-svg svg { max-width: 100%; height: auto; }
+.mermaid-error { margin: 6px 0 0; padding: 6px 10px; text-align: start; border-inline-start: 3px solid var(--vscode-editorError-foreground, #f85149); }
+.markdown-body .mermaid-error-detail { margin: 6px 0 0; padding: 0; background: none; color: inherit; border: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 @keyframes flash { from { outline: 2px solid var(--vscode-focusBorder); } to { outline: 2px solid transparent; } }
 
 @media print { #toolbar { display: none; } }

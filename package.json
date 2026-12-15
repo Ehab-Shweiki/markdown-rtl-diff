@@ -281,6 +281,21 @@
           "default": "word",
           "description": "%cfg.diff.granularity%"
         },
+        "markdownRtl.diff.layout": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "inline",
+            "sideBySide"
+          ],
+          "enumDescriptions": [
+            "%cfg.diff.layout.auto%",
+            "%cfg.diff.layout.inline%",
+            "%cfg.diff.layout.sideBySide%"
+          ],
+          "default": "auto",
+          "description": "%cfg.diff.layout%"
+        },
         "markdownRtl.diff.openDiffsInline": {
           "type": "boolean",
           "default": false,
@@ -318,15 +333,17 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "test": "node esbuild.mjs --test && node --test dist-test/render.test.js",
+    "test": "node esbuild.mjs --test && node --test dist-test/*.test.js",
     "package": "npm run typecheck && npm run build && vsce package --no-dependencies",
     "test:vscode": "npm run build && node test/integration/run.mjs"
   },
   "dependencies": {
+    "@mermaid-js/tiny": "^12.4.1",
     "@vscode/markdown-editor": "0.0.2-193",
     "diff": "^8.0.2",
     "highlight.js": "^11.11.1",
     "jsonc-parser": "^3.3.1",
+    "katex": "^0.16.47",
     "markdown-it": "^14.1.0"
   },
   "devDependencies": {

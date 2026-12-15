@@ -6,6 +6,7 @@ Notably, the WYSIWYG editor is built on **@vscode/markdown-editor** by Microsoft
 
 | Package | Version | License | Source |
 |---|---|---|---|
+| @mermaid-js/tiny | 12.4.1 | MIT | https://github.com/mermaid-js/mermaid (license and third-party notices copied to `dist/vendor/`) |
 | @vscode/codicons | 0.0.46-36 | CC-BY-4.0 | https://github.com/microsoft/vscode-codicons |
 | @vscode/diff | 0.0.2-0 | MIT | https://github.com/microsoft/vscode-packages |
 | @vscode/markdown-editor | 0.0.2-193 | MIT | https://github.com/microsoft/vscode-packages |
